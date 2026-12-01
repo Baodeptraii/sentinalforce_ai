@@ -24,7 +24,9 @@ class FixedCasePlanningTests(unittest.TestCase):
         # The fixed sources are pinned to the lab host, so the synthetic
         # fixture must observe the same IP/port or the fixed-host check would
         # (correctly) mark them incompatible with an unrelated target.
-        self.bundle_path = fixture_snapshot(self.root, ip='192.168.1.150', port=8080)
+        # One web application: the real DVWA survey resolves a single base_url;
+        # two ambiguous locations would block fixed-case base_url binding.
+        self.bundle_path = fixture_snapshot(self.root, ip='192.168.1.150', port=8080, second_app=False)
         self.bundle = load_bundle(self.bundle_path)
         self.target = planning_target(self.bundle)
 
@@ -64,7 +66,11 @@ class FixedCasePlanningTests(unittest.TestCase):
                            'context_selection.json', 'behavior_coverage.json'):
                 self.assertTrue((workflow.run_directory(state) / report).is_file(), case_id + ':' + report)
             for step in plan['metadata']['steps']:
-                self.assertEqual(step['parameters'], {})
+                # Survey-bound placeholders (base_url) resolve from the single
+                # fixture application; config-approved placeholders (lab_dir,
+                # session_dir, ...) stay None until GUI dispatch fills them.
+                self.assertTrue(all(v is None or (isinstance(v, str) and v) for v in step['parameters'].values()),
+                                'unresolved survey-bound placeholder must fail planning, not reach execution')
                 self.assertEqual(step['role'], 'test')
                 self.assertTrue(step['behavior_verification'])
                 self.assertTrue(step['prerequisites'])

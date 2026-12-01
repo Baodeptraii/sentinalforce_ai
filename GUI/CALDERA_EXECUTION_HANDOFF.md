@@ -1,4 +1,4 @@
-> **Cập nhật 24/11/2026:** Đã có validation/expected contract riêng và báo cáo Expected/Reality. Thiếu API55000 không còn chặn đọc indexer; thiếu identity lịch sử vẫn chỉ trả candidates. GUI dùng Validate → xác nhận. Các kết quả test/trạng thái triển khai bên dưới là lịch sử ngoài package staging; cần chạy lại trước khi dùng. Không mở quyền chạy mọi ability và không xác nhận detection từ exit0.
+> **Cập nhật 24/11/2026:** Đã có validation/expected contract riêng và báo cáo Expected/Reality. Thiếu API55000 không còn chặn đọc indexer; thiếu identity lịch sử vẫn chỉ trả candidates. GUI dùng Validate → xác nhận. Các kết quả test/trạng thái triển khai bên dưới là lịch sử; xem [VALIDATE_EXECUTE_REPORT_HANDOFF.md](VALIDATE_EXECUTE_REPORT_HANDOFF.md) cho bản hiện hành. Không mở quyền chạy mọi ability và không xác nhận detection từ exit0.
 
 # Tích hợp Scenario → CALDERA — 21/11/2026
 
@@ -6,7 +6,7 @@
 
 Đã thay nút thực thi tạm bằng luồng **preview/preflight → xác nhận đúng IP/hash → theo dõi → dừng/đối soát**. Survey và Scenario vẫn độc lập; không có LLM thực thi và sinh plan không tự chạy.
 
-**Chưa chạy kịch bản thật lên endpoint trong đợt tích hợp này.** Controller thực thi được kiểm tra bằng fake API theo schema/source CALDERA ở môi trường triển khai; API thật chỉ được gọi GET. Kiểm tra triển khai là service/HTTP/API chỉ đọc, không gửi xác nhận execution thật.
+**Chưa chạy kịch bản thật lên endpoint trong đợt tích hợp này.** Controller thực thi được kiểm tra bằng fake API theo schema/source CALDERA cài tại `/home/soc/caldera`; API thật chỉ được gọi GET. Kiểm tra triển khai là service/HTTP/API chỉ đọc, không gửi xác nhận execution thật.
 
 Adapter v1 có giới hạn có chủ đích: chỉ hỗ trợ lệnh discovery và HTTP GET literal trong tập cú pháp được nhận diện, executor `psh`, `cmd`, `sh`, `bash`. HTTP origin/port phải có trong profile Survey đã ghim; target phải khớp IP/hostname. PS nhiều dòng dùng UTF-16LE EncodedCommand và giữ source đọc được trong preview; có thể phát sinh alert PowerShell Base64. GET không chứng minh ứng dụng không có tác động; người dùng phải xem source/tác động trước xác nhận.
 
@@ -103,14 +103,14 @@ Các giá trị có giới hạn server-side trong `policy()`; không có cờ b
 Lệnh:
 
 ```bash
-cd GUI
+cd /home/soc/DATN/GUI
 .venv/bin/python -m unittest discover -s tests
 node --test tests/flow-core.test.cjs tests/scenario-ui.test.cjs
-cd ../scenario_agent
+cd /home/soc/build_scenario_agent
 .venv/bin/python -m unittest discover -s tests
 ```
 
-Log, backup, preservation check và preflight thật chỉ đọc nằm ngoài package staging. GUI test dùng FakeAPI, không gọi endpoint thật. Preflight profile-only/readiness/prerequisite/session/target bị chặn đúng; không đăng ký lại ability thiếu hoặc chưa xác minh.
+Log, backup, preservation check và preflight thật chỉ đọc: `review/caldera-integration-20261121/`. GUI test dùng FakeAPI, không gọi endpoint thật. API thật xác nhận agent `datnptit`, PTIT/192.168.1.150, GET source ability/planner/operations. Preflight thật của job `f987...` bị chặn đúng vì profile_only/readiness/prerequisite/session/target; ability `...0005` tồn tại, `...0006` thiếu. Không đăng ký lại chúng.
 
 ## File thay đổi
 
@@ -120,7 +120,7 @@ Log, backup, preservation check và preflight thật chỉ đọc nằm ngoài p
 
 ## Triển khai và rollback
 
-Chỉ restart riêng `datn-survey.service` sau kiểm tra Survey, Scenario và execution đều không hoạt động. Kiểm tra HTTP GET `/api/meta`, `/api/scenarios`, `/api/executions`, asset mới và GET CALDERA compact operations; không gọi confirm thật. Kết quả triển khai phải lưu ngoài package staging, trong deployment workspace được kiểm soát.
+Chỉ restart riêng `datn-survey.service` sau kiểm tra Survey, Scenario và execution đều không hoạt động. Kiểm tra HTTP GET `/api/meta`, `/api/scenarios`, `/api/executions`, asset mới và GET CALDERA compact operations; không gọi confirm thật. Kết quả triển khai cuối lưu `review/caldera-integration-20261121/deployment.json`.
 
 Rollback khi không có lượt hoạt động: stop GUI, khôi phục các file đã sửa từ `review/caldera-integration-20261121/backup/`, rồi start lại GUI. Giữ toàn bộ `outputs`, `scenario_outputs`, `scenario_library`, `executions`. Nếu đã có execution journal mở, đối soát/dừng operation trước rollback; không bỏ journal hoặc coi pause là hoàn tất.
 

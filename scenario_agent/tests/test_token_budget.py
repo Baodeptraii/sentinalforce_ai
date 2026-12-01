@@ -69,7 +69,10 @@ class BudgetTests(unittest.TestCase):
         self.ledger.seed_legacy('old','model',log);self.ledger.seed_legacy('old','model',log)
         metrics=self.ledger.metrics('old');self.assertEqual(metrics['requests'],10);self.assertIsNone(metrics['actual_total_tokens'])
         self.assertGreater(metrics['charged_tokens'],0)
-        with self.assertRaisesRegex(BudgetWait,'run_request_limit'):self.ledger.reserve('model','old','parse','new',100,20)
+        # Which per-run limit trips first depends on the configured run caps
+        # (run_tokens vs run_requests); accept either — both mean the run is
+        # capped and historical attempts are not free.
+        with self.assertRaisesRegex(BudgetWait,'run_(request|token)_limit'):self.ledger.reserve('model','old','parse','new',100,20)
     def test_error_fields_keep_retryinfo_metric_but_not_arbitrary_body(self):
         value=provider_details({'error':{'code':429,'status':'RESOURCE_EXHAUSTED','message':'do not persist',
             'details':[{'@type':'type.googleapis.com/google.rpc.RetryInfo','retryDelay':'42s'},

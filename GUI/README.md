@@ -1,13 +1,15 @@
+> Bản cập nhật Survey ngày 12/11/2026: xem [SURVEY_UPGRADE.md](SURVEY_UPGRADE.md) và [VERIFICATION_20261112.md](VERIFICATION_20261112.md). Các giới hạn sandbox nêu trong tài liệu lịch sử không phải trạng thái kết nối Ubuntu hiện tại.
+
 # SOC Console — ứng dụng chính
 
-Source package path is `GUI/`. Run from this directory after creating a local virtual environment and copying `config.example.json` to `config.json`. Do not commit local credentials or runtime output.
+**Thư mục chính: `/home/bao/DATN/GUI` (`~/DATN/GUI`).** Bản `~/GUI` là nguồn lưu tạm, không dùng làm điểm khởi động chính. Cổng 8765 không chứng minh bản nào đang chạy; mở **Cấu hình kết nối** để kiểm tra đường dẫn ứng dụng, chế độ và model.
 
 ## Khởi động
 
-Từ thư mục `GUI/`:
+Một lệnh từ bất kỳ thư mục nào:
 
 ```bash
-./start.sh
+~/DATN/GUI/start.sh
 ```
 
 Mở **http://127.0.0.1:8765**. Launcher chọn `GUI/.venv/bin/python`, chuyển về thư mục GUI và cố định `SURVEY_CONFIG_FILE` vào `GUI/config.json`. Có thể truyền `--port 8767` khi kiểm tra một cổng riêng. Chạy launcher không tự tạo operation; chỉ thao tác bắt đầu khảo sát mới gửi công việc.
@@ -43,7 +45,7 @@ Tóm tắt capability/telemetry được tách khỏi JSON/log kỹ thuật có 
 File nội bộ vẫn là `target_profile.json`. Tên tải do `Content-Disposition` tạo từ IP chuẩn hóa, thời điểm UTC đã ghi trong run và **toàn bộ run ID** để tránh cả trường hợp trùng 8 ký tự đầu:
 
 ```text
-target_profile_192-0-2-10_20261111T085714Z_example.json
+target_profile_192-168-73-130_20261111T085714Z_1258e4a1534541a49a17557578bf6c13.json
 ```
 
 Tải lại cùng run cho cùng tên, không tạo bản sao mới trên server và trả nguyên byte của JSON đã lưu. Với profile lịch sử legacy, GUI chuẩn hóa trong bộ nhớ khi chuyển sang Scenario; file tải vẫn giữ nội dung bằng chứng gốc. Trình duyệt có thể thêm `(1)` khi tải lại; server không kiểm soát ghi đè trong Downloads.
@@ -58,7 +60,7 @@ Chuẩn chung ở `../final_template/`; ba nhóm input nghiệp vụ là `user_r
 
 ## Kiểm tra
 
-Từ thư mục `GUI/`:
+Từ `~/DATN/GUI`:
 
 ```bash
 .venv/bin/python tools/verify_offline.py
@@ -72,18 +74,18 @@ Kiểm tra API LLM **hai lượt**, chỉ tool giả lập, không CALDERA/victi
 
 Kiểm tra này yêu cầu model gọi tool, gửi lại assistant message có metadata và tool result với đúng call ID, rồi yêu cầu model xác nhận nonce trả về. Nó không đánh giá chất lượng khảo sát hoặc detection SOC.
 
-Trong sandbox của phiên hợp nhất, API thật bị lỗi DNS; chưa xác minh nhiều lượt với Gemini thật. Socket localhost cũng bị chặn nên chưa restart GUI hoặc kiểm tra bố cục laptop bằng trình duyệt thực. Chi tiết backup, rollback và triển khai nội bộ không nằm trong package staging. Không coi test một lượt cũ hoặc mock mới là bằng chứng API thật đã sửa xong.
+Trong sandbox của phiên hợp nhất, API thật bị lỗi DNS; chưa xác minh nhiều lượt với Gemini thật. Socket localhost cũng bị chặn nên chưa restart GUI hoặc kiểm tra bố cục laptop bằng trình duyệt thực. Chi tiết, backup và rollback: **`MERGE_AND_AI_FIX.md`**. Không coi test một lượt cũ hoặc mock mới là bằng chứng API thật đã sửa xong.
 
 ## Chuẩn hóa khảo sát web
 
 Xem [WEB_PROFILE.md](WEB_PROFILE.md) về dịch vụ theo origin, ứng dụng theo base URL, bằng chứng request riêng, null/readiness và chẩn đoán HTTPS. Giao diện nhóm dịch vụ/ứng dụng và cho mở các URL/lỗi kỹ thuật; DVWA login 200 không xác minh đăng nhập. Profile cũ được đọc tương thích trong Survey/Scenario; JSON lịch sử tải xuống không bị viết lại.
 
-Ví dụ offline và artifact review lịch sử không nằm trong package staging. HTTPS lỗi cần được phân loại bằng evidence riêng; không suy đoán nguyên nhân từ một URLError.
+Ví dụ offline từ lượt `f273cfc2e7604db999778e4de0873723` ở [review/web-f273cfc2e7604db999778e4de0873723/target_profile.json](review/web-f273cfc2e7604db999778e4de0873723/target_profile.json), kèm report, bằng chứng và comparison. HTTPS của lượt cũ chỉ ghi URLError, không đủ xác định nguyên nhân; task này không sửa Windows.
 
 ## Xác minh đăng nhập DVWA
 
 Survey đã hỗ trợ đăng nhập bằng credential cấu hình riêng, xác minh index và đọc security level. Xem [DVWA_SESSION.md](DVWA_SESSION.md) và chạy `.venv/bin/python -B -m engine.check_dvwa` từ thư mục GUI để kiểm tra riêng, không chạy CALDERA.
 
-## Phạm vi HTTP
+## Phạm vi HTTP của lab
 
-Mỗi mục tiêu chỉ được probe trong `allowed_networks`, cổng và đường dẫn cấu hình. HTTPS ngoài scope không là lỗi. Xem `engine/web_scope.py`, `engine/web_limitations.py` và `tools/replay_web.py` về cấu hình mục tiêu, tham chiếu bằng chứng, giới hạn telemetry và replay offline.
+Mục tiêu `192.168.73.130` được giới hạn HTTP:80 bằng `web_scope_by_target`, áp dụng cả probe và xác thực DVWA. HTTPS ngoài scope không là lỗi. Xem [HTTP_SCOPE_FIX.md](HTTP_SCOPE_FIX.md) về cấu hình mục tiêu khác, tham chiếu bằng chứng, limitations, cảnh báo telemetry và replay offline của lượt `f32a…`.

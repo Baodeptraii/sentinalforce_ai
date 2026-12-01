@@ -140,6 +140,24 @@ def validate_plan(config, plan, request, target, retrieval, plan_id, normalizati
     required_limit = 'Chưa kiểm chứng thực thi, phạm vi lệnh, dependencies và telemetry; cần người duyệt trước khi tích hợp CALDERA.'
     if required_limit not in meta['limitations']:
         meta['limitations'].append(required_limit)
+    if evidence_report is not None:
+        # Blockers are deterministic assessment data, not model judgement: the
+        # plan's blocker list is rebuilt from the compatibility report so
+        # disclosure never depends on model copy fidelity (omissions are
+        # injected, inventions are dropped).
+        by_step = {(c['ability_id'], c['executor']['platform'], c['executor']['name']): c
+                   for c in evidence_report.get('candidates', [])}
+        assessed = set()
+        for step in meta['steps']:
+            c = by_step.get((step['ability_id'], step['executor']['platform'], step['executor']['name']))
+            if c:
+                assessed.update(c.get('blockers', []))
+        original = set(meta.get('blockers') or [])
+        if assessed != original:
+            meta['blockers'] = sorted(assessed)
+            if normalizations is not None:
+                normalizations.append({'action': 'rebuild_assessment_blockers',
+                                       'injected': len(assessed - original), 'dropped': len(original - assessed)})
     validate_contract(config.root, 'plan', plan)
     if evidence_registry is not None:
         from .target_evidence import assess_candidates, select_context, records_in, validate_evidence_plan

@@ -8,5 +8,4 @@ if [[ ! -x "$GUI_PYTHON" ]]; then
 fi
 cd -- "$GUI_ROOT"
 export SURVEY_CONFIG_FILE="$GUI_ROOT/config.json"
-export PYTHONPATH="$(dirname "$GUI_ROOT")${PYTHONPATH:+:$PYTHONPATH}"
 exec "$GUI_PYTHON" -B "$GUI_ROOT/app.py" "$@"

@@ -1,3 +1,4 @@
+# Sanitized test excerpt reconstructed from ../web_web_evidence.json; see README.md.
 
 
 
@@ -11,11 +12,10 @@
 
 
 
-
-[2026-11-12T02:48:58Z] Chưa đọc được https://192.0.2.10/ (URLError)
-
+Chưa đọc được https://192.168.73.130/ (URLError)
 
 
 
-[2026-11-12T02:49:02Z] Chưa đọc được https://192.0.2.10/dvwa/ (URLError)
-[2026-11-12T02:49:03Z] Chưa đọc được https://192.0.2.10/dvwa/login.php (URLError)
+
+Chưa đọc được https://192.168.73.130/dvwa/ (URLError)
+Chưa đọc được https://192.168.73.130/dvwa/login.php (URLError)

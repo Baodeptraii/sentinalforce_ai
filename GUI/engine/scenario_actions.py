@@ -64,11 +64,17 @@ def add_to_library(identifier, config):
             'execution_authorized':False}
         folder.mkdir(exist_ok=True)
         save(destination,entry)
+        from .scenario_workspace import save_bundle
+        save_bundle(identifier)
         return {'status':'saved','item':entry}
 
 
 def execute(identifier, config, *, start_on_click=False):
     from .scenario_execution import preview
+    is_lib = (bridge.ROOT / 'scenario_library' / (identifier + '.json')).is_file()
     if start_on_click:
         return preview(identifier, config, start_on_click=True)
+    if is_lib:
+        from .scenario_execution import context_for
+        return preview(identifier, config, context=context_for(identifier, config, allow_library=True))
     return preview(identifier, config)

@@ -34,6 +34,17 @@ class SurveyV2Tests(unittest.TestCase):
         save(self.source/'tool_01_inspect.json', {'tool': 'inspect_dvwa_modules', 'status': 'ok', 'data': {'authentication': auth}})
         save(self.source/'report.json', {'status': 'partial', 'finished_at': '2020-01-01T00:00:01Z'})
 
+    def test_indexer_presence_and_bounded_sampling_are_not_endpoint_truncation(self):
+        save(self.source/'telemetry_evidence.json', {
+            'checked_at': '2020-01-01T00:00:00Z',
+            'manager': {'status':'checked','mode':'alerts_only','window':{'start':'2020-01-01'},'truncated':True},
+            'checks': {'wazuh_ingestion': {'status':'observed','evidence':[
+                {'source':'wazuh_indexer','document_id':'abc','index':'wazuh-alerts-test','agent_id':'009','timestamp':'2020-01-01T00:00:00Z'}]}}})
+        _, ctx = self.export()
+        self.assertTrue(any(f['predicate']=='manager_ingestion' for f in ctx['observations']))
+        self.assertFalse(any(g['reason']=='truncated' and '/manager' in g['subject'] for g in ctx['gaps']))
+        self.assertTrue(any('Bounded Wazuh sample' in g['detail'] for g in ctx['gaps']))
+
     def export(self, name='export'):
         dest = self.root/name
         return dest, convert(self.source, dest)

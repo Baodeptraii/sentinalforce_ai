@@ -1,7 +1,36 @@
 'use strict';
 const $ = id => document.getElementById(id);
-let token = '', validated = '', active = null, profile = null, surveyRunId = null, timer, submitting = false, busy = false;
+let token = '', validated = '', active = null, profile = null, surveyRunId = null, timer = null, retryTimer = null, submitting = false, busy = false, lastSurveyState = null;
 const labels = {running:'Đang khảo sát', completed:'Hoàn tất', completed_with_unknowns:'Hoàn tất · còn thông tin chưa xác minh', partial:'Kết quả một phần', failed:'Thất bại', interrupted:'Bị gián đoạn', cancelled:'Đã dừng theo yêu cầu'};
+function toast(message, kind = 'info') {
+  const region = $('toast-region');
+  if (!region || !message) return;
+  const item = document.createElement('div');
+  item.className = 'toast-item';
+  item.setAttribute('data-kind', kind);
+  const text = document.createElement('span');
+  text.textContent = String(message);
+  const close = document.createElement('button');
+  close.type = 'button';
+  close.className = 'toast-close';
+  close.setAttribute('aria-label', 'Đóng thông báo');
+  close.textContent = '×';
+  let gone = false;
+  const dismiss = () => { if (gone) return; gone = true; item.remove(); };
+  close.onclick = dismiss;
+  item.append(text, close);
+  region.append(item);
+  if (region.children.length > 4) region.replaceChildren(...[...region.children].slice(-4));
+  const tid = setTimeout(dismiss, 4500);
+  if (tid && typeof tid.unref === 'function') tid.unref();
+}
+window.SOCToast = toast;
+function saveSurveyId(id) {
+  try { if (typeof localStorage !== 'undefined' && id) localStorage.setItem('soc-last-survey-id', id); } catch (_) {}
+}
+function loadSavedSurveyId() {
+  try { return typeof localStorage !== 'undefined' ? localStorage.getItem('soc-last-survey-id') : null; } catch (_) { return null; }
+}
 function notice(message) { $('notice').textContent=message; $('notice').hidden=!message; }
 function scopeValue(){ return document.querySelector('input[name=scope]:checked').value; }
 function payload(){ const scope=scopeValue(); return {target_ip:$('target-ip').value.trim(),survey_scope:scope==='both'?['endpoint','web']:[scope],web_checks:scope!=='endpoint'&&$('check-dvwa').checked?['dvwa']:[]}; }
@@ -12,6 +41,7 @@ async function api(path,data){
 }
 function badge(id,text,state){$(''+id).textContent=text;$(id).className='badge '+state;}
 function element(tag,text,className){const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(className)el.className=className;return el;}
+function setButtonLabel(btn,text){const icon=typeof btn.querySelector==='function'?btn.querySelector('svg'):null;if(icon&&typeof btn.replaceChildren==='function'){btn.replaceChildren(text);btn.append(icon);}else btn.textContent=text;}
 function syncDVWA(){ $('check-dvwa').disabled=busy||scopeValue()==='endpoint'; }
 function lock(on){busy=on;document.querySelectorAll('#survey-form input').forEach(el=>el.disabled=on);$('check-button').disabled=on;$('new-survey').disabled=on;$('start-button').disabled=on||!validated;syncDVWA();}
 function checks(result){
@@ -21,17 +51,19 @@ function checks(result){
 $('survey-form').addEventListener('input',()=>{validated='';$('start-button').disabled=true;syncDVWA();badge('check-summary','Cần kiểm tra lại','neutral');});
 $('check-button').onclick=async()=>{
   if(busy||!$('survey-form').reportValidity())return;notice('');const request=payload();lock(true);$('check-button').textContent='Đang kiểm tra…';
-  try{const result=await api('/api/preflight',request);checks(result);validated=result.ready?JSON.stringify(request):'';}catch(e){notice(e.message);validated='';}finally{lock(false);$('check-button').textContent='Kiểm tra điều kiện cần';}
+  try{const result=await api('/api/preflight',request);checks(result);validated=result.ready?JSON.stringify(request):'';toast(result.ready?'Đã đạt điều kiện khảo sát.':'Chưa đủ điều kiện khảo sát.',result.ready?'good':'warn');}catch(e){notice(e.message);toast(e.message,'bad');validated='';}finally{lock(false);$('check-button').textContent='Kiểm tra điều kiện cần';}
 };
 function clearResult(){profile=null;surveyRunId=null;$('download-bundle').hidden=true;$('transfer-profile').disabled=true;$('result-empty').hidden=false;$('result-body').hidden=true;$('copy-json').disabled=true;$('download-profile').removeAttribute('href');$('download-profile').classList.add('disabled');$('download-profile').setAttribute('aria-disabled','true');}
 $('survey-form').onsubmit=async event=>{
   event.preventDefault();if(submitting||active)return;const request=payload();if(JSON.stringify(request)!==validated)return;
   submitting=true;validated='';lock(true);notice('');clearResult();
-  try{const result=await api('/api/jobs',request);active=result.id;poll();}
+  const btn=$('start-button'),prevText=btn.textContent;setButtonLabel(btn,'Đang tạo lượt khảo sát…');
+  badge('run-status','Đang khởi tạo','purple');$('run-message').textContent='Đang gửi yêu cầu khởi tạo khảo sát…';$('progress-number').textContent='Đang gửi…';$('progress-fill').className='activity-indicator running';
+  try{const result=await api('/api/jobs',request);active=result.id;lastSurveyState='running';saveSurveyId(active);toast('Đã bắt đầu lượt khảo sát mới.','info');poll();}
   catch(e){
-    notice(e.message);try{const meta=await api('/api/meta');if(meta.active_job){active=meta.active_job;poll();}else lock(false);}
+    notice(e.message);toast(e.message,'bad');try{const meta=await api('/api/meta');if(meta.active_job){active=meta.active_job;saveSurveyId(active);poll();}else lock(false);}
     catch(_){notice('Chưa xác định tác vụ đã được tạo hay chưa. Tải lại trang để đọc lịch sử; không gửi lại tự động.');}
-  }finally{submitting=false;}
+  }finally{submitting=false;if(prevText)setButtonLabel(btn,'Bắt đầu khảo sát');}
 };
 function fileURL(id,file){return '/api/jobs/'+id+'/files/'+file.split('/').map(encodeURIComponent).join('/');}
 function statusOf(job){return job.report&&['partial','completed_with_unknowns','failed'].includes(job.report.status)?job.report.status:job.status;}
@@ -46,14 +78,25 @@ function summaryRows(id,values,request){
   $(id).replaceChildren();for(const [label,key,value] of values){const row=element('div',undefined,'observation-row');row.append(element('span',label),element('strong',stateLabel(value,key,request)));$(id).append(row);}
 }
 function render(job){
+  clearTimeout(retryTimer);retryTimer=null;
+  if(job?.id)saveSurveyId(job.id);
   const status=statusOf(job),report=job.report||{},running=status==='running';
   $('cancel-survey').hidden=!running;
+  if(!running)$('cancel-survey').disabled=false;
   badge('run-status',labels[status]||status,status==='completed'?'good':running?'purple':['partial','completed_with_unknowns','interrupted'].includes(status)?'warn':'bad');
-  $('run-message').textContent=job.message||labels[status];$('progress-number').textContent=running?'Đang chạy':'Đã dừng';$('progress-fill').className=running?'activity-indicator running':'activity-indicator';
-  const events=job.events||[];$('survey-events').replaceChildren();
+  const events=job.events||[];
+  const lastEv=events.length?events[events.length-1].text:'';
+  $('run-message').textContent=job.message||(running&&lastEv?lastEv:labels[status]);
+  $('progress-number').textContent=running?(events.length?'Đang chạy · '+events.length+' sự kiện':'Đang chạy'):(status==='completed'?'100%':(labels[status]||'Đã dừng'));
+  $('progress-fill').className=running?'activity-indicator running':'activity-indicator';
+  $('event-count').textContent=events.length+' sự kiện';$('survey-events').replaceChildren();
   for(const event of events.slice(-20)){const row=element('li');row.append(element('time',event.time?new Date(event.time).toLocaleTimeString('vi-VN'):'—'),element('span',event.text));$('survey-events').append(row);}
   if(!events.length)$('survey-events').append(element('li','Chưa có sự kiện được ghi nhận.'));
   const logs=job.logs||[];$('logs').textContent=logs.map(x=>new Date(x.time).toLocaleTimeString('vi-VN')+'  '+x.text).join('\n')||'Chưa có nhật ký.';$('log-count').textContent=logs.length+' sự kiện';
+  if(lastSurveyState==='running'&&!running){
+    toast('Khảo sát '+(labels[status]||status).toLowerCase()+'.',status==='completed'?'good':['partial','completed_with_unknowns'].includes(status)?'warn':'bad');
+  }
+  lastSurveyState=status;
   if(running)return;
   clearResult();if(!job.profile&&!(job.files||[]).length)return;
   $('result-empty').hidden=true;$('result-body').hidden=false;
@@ -74,7 +117,16 @@ function render(job){
   if(job.handoff){$('result-warnings').append(element('p','Hồ sơ phục vụ lập kế hoạch; cần kiểm tra lại trước thực thi. Khả năng phát hiện SOC chưa được đánh giá. Tải gói ZIP để giữ bằng chứng và thời điểm khảo sát.'));}
   $('result-warnings').className=warningMessages.length||job.handoff?'result-warnings':'';
   if(job.token_metrics){const t=job.token_metrics;$('result-warnings').append(element('p','LLM: '+t.requests+' request · actual đã biết '+(t.actual_total_tokens??'chưa có')+' token · '+t.unknown_usage_requests+' request chưa có usage · charge nội bộ '+t.charged_tokens+' token (gồm ước lượng).'));}
-  if(report.failure?.budget_reason){$('result-warnings').append(element('p','LLM chờ giới hạn nội bộ: '+report.failure.budget_reason+(report.failure.retry_at_epoch?' · thử lại sau '+new Date(report.failure.retry_at_epoch*1000).toLocaleString('vi-VN'):'')));}
+  if(report.failure?.budget_reason){
+    const waitEl=element('p','');
+    const updateWait=()=>{
+      const left=report.failure.retry_at_epoch?Math.max(0,Math.ceil(report.failure.retry_at_epoch-Date.now()/1000)):0;
+      waitEl.textContent='LLM chờ giới hạn nội bộ: '+report.failure.budget_reason+(report.failure.retry_at_epoch?(left>0?' · còn '+left+' giây (sau '+new Date(report.failure.retry_at_epoch*1000).toLocaleString('vi-VN')+')':' · có thể thử lại ngay'):'');
+      if(left>0){retryTimer=setTimeout(updateWait,1000);if(retryTimer&&typeof retryTimer.unref==='function')retryTimer.unref();}
+    };
+    updateWait();
+    $('result-warnings').append(waitEl);
+  }
   if(job.metrics){const m=job.metrics;$('result-warnings').append(element('p','Điều phối: '+m.api_requests+' request model · '+m.model_seconds+' giây chờ model · '+m.rejected_calls+' lời gọi bị chặn. Token: '+(m.usage_complete?m.usage.reduce((n,u)=>n+(u.total_tokens||0),0):'chưa đủ số liệu provider')+'.'));}
   for(const failure of report.tool_errors||[])$('result-warnings').append(element('p','Lỗi tool '+failure.tool+' · '+failure.error));
   $('files').replaceChildren();(job.files||[]).forEach(file=>{const a=element('a','↓ '+file);a.href=fileURL(job.id,file);$('files').append(a);});
@@ -146,23 +198,25 @@ function render(job){
   }
 }
 async function poll(){
-  clearTimeout(timer);if(!active)return;try{const job=await api('/api/jobs/'+active);render(job);if(job.status!=='running'){active=null;validated='';lock(false);await loadHistory();return;}timer=setTimeout(poll,1200);}
-  catch(e){notice('Chưa cập nhật được tiến trình: '+e.message+'. Đang đọc lại trạng thái, không chạy lại operation.');timer=setTimeout(poll,3000);}
+  clearTimeout(timer);if(!active)return;try{const job=await api('/api/jobs/'+active);render(job);if(job.status!=='running'){active=null;validated='';lock(false);await loadHistory();return;}timer=setTimeout(poll,1200);if(timer&&typeof timer.unref==='function')timer.unref();}
+  catch(e){notice('Chưa cập nhật được tiến trình: '+e.message+'. Đang đọc lại trạng thái, không chạy lại operation.');timer=setTimeout(poll,3000);if(timer&&typeof timer.unref==='function')timer.unref();}
 }
 async function loadHistory(){
   const rows=await api('/api/jobs');$('history-count').textContent=rows.length;$('history-empty').hidden=!!rows.length;$('history-table').hidden=!rows.length;$('history').replaceChildren();
   for(const job of rows){const row=element('tr');for(const text of [job.request.target_ip,job.request.survey_scope.join(' + '),new Date(job.created_at).toLocaleString('vi-VN'),labels[job.status]||job.status])row.append(element('td',text));const td=element('td'),button=element('button','Mở →','text-button');button.onclick=async()=>{if(submitting||active&&active!==job.id){notice('Đợi lượt hiện tại hoàn thành để mở lịch sử.');return;}try{notice('');render(await api('/api/jobs/'+job.id));document.querySelector('.results-card').scrollIntoView({behavior:'smooth'});}catch(e){notice(e.message);}};td.append(button);row.append(td);$('history').append(row);}
 }
-$('cancel-survey').onclick=async()=>{if(!active)return;try{await api('/api/jobs/'+active+'/cancel',{});notice('Đã yêu cầu dừng; chờ tool hoàn tất cleanup. Lệnh đã gửi tới Sandcat có thể vẫn đang chạy.');}catch(e){notice(e.message);}};
+$('cancel-survey').onclick=async()=>{if(!active)return;$('cancel-survey').disabled=true;$('cancel-survey').textContent='Đang gửi yêu cầu dừng…';try{await api('/api/jobs/'+active+'/cancel',{});notice('Đã yêu cầu dừng; chờ tool hoàn tất cleanup. Lệnh đã gửi tới Sandcat có thể vẫn đang chạy.');toast('Đã gửi yêu cầu dừng khảo sát.','warn');}catch(e){notice(e.message);toast(e.message,'bad');$('cancel-survey').disabled=false;}finally{$('cancel-survey').textContent='Yêu cầu dừng khảo sát';}};
 $('refresh-history').onclick=()=>loadHistory().catch(e=>notice(e.message));
-$('copy-json').onclick=async()=>{if(!profile)return;try{await navigator.clipboard.writeText(JSON.stringify(profile,null,2));notice('Đã sao chép Target Profile.');}catch(_){notice('Không truy cập được clipboard. Bạn có thể tải JSON.');}};
+$('copy-json').onclick=async()=>{if(!profile)return;try{await navigator.clipboard.writeText(JSON.stringify(profile,null,2));notice('Đã sao chép Target Profile.');toast('Đã sao chép Target Profile.','good');}catch(_){notice('Không truy cập được clipboard. Bạn có thể tải JSON.');}};
 $('new-survey').onclick=()=>{if(active||submitting)return;validated='';clearResult();notice('');$('target-ip').value='';$('target-ip').focus();$('start-button').disabled=true;badge('check-summary','Chưa kiểm tra','neutral');badge('run-status','Đang chờ','neutral');$('progress-number').textContent='Chưa chạy';$('progress-fill').className='activity-indicator';$('run-message').textContent='Đợi kiểm tra điều kiện.';$('survey-events').replaceChildren();$('checks').replaceChildren(element('p','Nhập IP và kiểm tra điều kiện của mục tiêu mới.','help'));$('logs').textContent='Chưa có hoạt động.';$('log-count').textContent='0 sự kiện';};
 $('nav-config').onclick=()=>$('config-dialog').showModal();$('close-config').onclick=()=>$('config-dialog').close();
-$('transfer-profile').onclick=async()=>{if(!profile)return;try{await window.ScenarioUI.useProfile(profile,'Survey '+surveyRunId+' · xác minh snapshot v2 tại backend',surveyRunId);window.ScenarioUI.navigate('scenario');}catch(e){notice(e.message);}};
+$('transfer-profile').onclick=async()=>{if(!profile)return;try{await window.ScenarioUI.useProfile(profile,'Survey '+surveyRunId+' · xác minh snapshot v2 tại backend',surveyRunId);window.ScenarioUI.navigate('scenario');toast('Đã chuyển Target Profile sang Scenario Agent.','good');}catch(e){notice(e.message);}};
+window.addEventListener('pagehide',()=>{clearTimeout(timer);timer=null;clearTimeout(retryTimer);retryTimer=null;});
 (async()=>{try{
   const meta=await api('/api/meta');token=meta.token;$('mode-label').textContent=meta.mode==='ai'?'AI · '+(meta.model||'Chưa cấu hình model'):'Scripts · Điều phối xác định';
   if((meta.pending_recovery||[]).length)notice('Có lượt khảo sát cần kiểm tra cleanup CALDERA. Xem SURVEY_UPGRADE.md và tools/reconcile.py trước khi chạy lại.');
   $('mode-footer').textContent=meta.mode==='ai'?'AI điều phối · Profile từ bằng chứng':'Chế độ scripts · Profile từ bằng chứng';
   $('config-url').textContent=meta.caldera_url;$('config-networks').textContent=meta.allowed_networks.join(', ');$('config-root').textContent=meta.app_root||'Chưa xác định';$('config-mode').textContent=meta.mode==='ai'?'AI · '+meta.model:'Scripts';
-  await loadHistory();if(meta.active_job){active=meta.active_job;const job=await api('/api/jobs/'+active);$('target-ip').value=job.request.target_ip;$('check-dvwa').checked=(job.request.web_checks||[]).includes('dvwa');const scope=job.request.survey_scope.length===2?'both':job.request.survey_scope[0];document.querySelector(`input[name=scope][value=${scope}]`).checked=true;lock(true);poll();}
+  await loadHistory();if(meta.active_job){active=meta.active_job;lastSurveyState='running';saveSurveyId(active);const job=await api('/api/jobs/'+active);$('target-ip').value=job.request.target_ip;$('check-dvwa').checked=(job.request.web_checks||[]).includes('dvwa');const scope=job.request.survey_scope.length===2?'both':job.request.survey_scope[0];document.querySelector(`input[name=scope][value=${scope}]`).checked=true;lock(true);poll();}
+  else{const lastId=loadSavedSurveyId();if(lastId){try{const job=await api('/api/jobs/'+lastId);if(job&&job.id){lastSurveyState=statusOf(job);render(job);if(job.status==='running'){active=job.id;lock(true);poll();}}}catch(_){}}}
 }catch(e){notice('Không tải được cấu hình: '+e.message);$('check-button').disabled=true;}})();

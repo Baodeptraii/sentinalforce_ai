@@ -198,7 +198,14 @@ def load_directory(root):
         if predicate == 'application_identity' and fact['status'] not in ('inferred', 'unknown'):
             raise ValueError('Application identification must retain producer inference status')
         if predicate == 'manager_ingestion':
-            if not isinstance(value, list) or not value or any(v.get('source') not in ('alerts/alerts.json', 'archives/archives.json') for v in value):
+            def manager_sample(sample):
+                if not isinstance(sample, dict): return False
+                if sample.get('source') in ('alerts/alerts.json', 'archives/archives.json'): return True
+                identity = docs.get('telemetry_evidence.json', {}).get('manager', {}).get('identity', {})
+                return (sample.get('source') == 'wazuh_indexer' and bool(sample.get('document_id'))
+                        and bool(sample.get('index')) and bool(sample.get('timestamp'))
+                        and bool(identity.get('id')) and sample.get('agent_id') == identity['id'])
+            if not isinstance(value, list) or not value or not all(manager_sample(v) for v in value):
                 raise ValueError('Ingestion fact lacks typed manager samples')
             if not any(isinstance(v, dict) and v.get('status') == 'observed' and all(s in v.get('evidence', []) for s in value) for v in values):
                 raise ValueError('Ingestion fact differs from referenced check')

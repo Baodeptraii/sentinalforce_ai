@@ -32,6 +32,21 @@ class ClassifierTests(unittest.TestCase):
         self.assertIsNone(fixed_case_registry.classify_case('cài đặt mail server cho công ty'))
         self.assertIsNone(fixed_case_registry.classify_case(''))
 
+    def test_survey_preamble_does_not_override_strong_intent(self):
+        # The canonical fixed-case requests open with a generic discovery
+        # preamble; the distinctive intent signal must still win the mapping
+        # so free-text input never falls through to the LLM path.
+        from engine.runtime_fixed_cases import CASE_REQUEST_TEXT
+        for case_id, text in CASE_REQUEST_TEXT.items():
+            result = fixed_case_registry.classify_case(text)
+            self.assertIsNotNone(result, text)
+            self.assertEqual(result['case_id'], case_id, text)
+        self.assertEqual(fixed_case_registry.classify_case(
+            'Khảo sát hệ điều hành, người dùng, mạng rồi thử SQL injection DVWA low')['case_id'], 'WEB-01')
+        self.assertEqual(fixed_case_registry.classify_case(
+            'ipconfig netstat rồi gửi beacon tới receiver')['case_id'], 'EP-03')
+        self.assertIsNone(fixed_case_registry.classify_case('không chạy ransomware, chỉ liệt kê tiến trình'))
+
     def test_explicit_selection_validates_case_id(self):
         for case_id in CASE_TITLES:
             self.assertEqual(fixed_case_registry.resolve_case(case_id)['case_id'], case_id)
@@ -64,12 +79,14 @@ class ScopeCheckTests(unittest.TestCase):
 
     def test_ep03_receiver_and_bounds(self):
         good = ("Invoke-WebRequest -Uri 'http://192.168.1.164:18765/demo/beacon' -Method Post\n"
-                "for ($i = 1; $i -le 5; $i++) { Start-Sleep -Seconds 3 }")
+                "Write-Output 'EP03_BEACON seq=1 status=200'")
         self.assertTrue(execution.fixed_command_scope_ok(good, '192.168.1.150', self.config, 'EP-03'))
         wrong_host = "Invoke-WebRequest -Uri 'http://10.9.9.9:18765/demo/beacon' -Method Post"
-        over_bound = "for ($i = 1; $i -le 50; $i++) { Invoke-WebRequest -Uri 'http://192.168.1.164:18765/demo/beacon' }"
+        prep = "Set-Content -LiteralPath 'C:\\SOC-Lab\\EP03\\demo\\payload_demo.txt' -Value 'x'"
+        escape = "Set-Content -LiteralPath 'C:\\Windows\\Temp\\payload.txt' -Value 'x'"
         self.assertFalse(execution.fixed_command_scope_ok(wrong_host, '192.168.1.150', self.config, 'EP-03'))
-        self.assertFalse(execution.fixed_command_scope_ok(over_bound, '192.168.1.150', self.config, 'EP-03'))
+        self.assertTrue(execution.fixed_command_scope_ok(prep, '192.168.1.150', self.config, 'EP-03'))
+        self.assertFalse(execution.fixed_command_scope_ok(escape, '192.168.1.150', self.config, 'EP-03'))
 
     def test_web_urls_must_target_dvwa(self):
         good = "$base='http://192.168.1.150:8080/dvwa'\ncurl.exe -s \"$base/login.php\""

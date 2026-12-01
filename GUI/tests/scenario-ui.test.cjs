@@ -8,6 +8,33 @@ const staticDir = path.join(__dirname, '../static');
 const data = JSON.parse(fs.readFileSync(path.join(staticDir, 'scenario-data.json')));
 const schema = data.profileSchema;
 
+test('request routing uses auto while template provenance stays truthful in details', async () => {
+  const {context,elements:e,requestBodies}=boot();
+  await new Promise(resolve=>setImmediate(resolve));
+  await context.ScenarioUI.useProfile(data.profiles[0].profile,'fixture');
+  context.scenarioFixture={id:'a'.repeat(32),status:'completed',yaml:'id: template',files:[],fixed_case:{case_id:'EP-01'},planning_engine:'fixed_demo',result:{steps:3}};
+  e['scenario-request'].value='Discovery';
+  await e['preview-sample'].onclick();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(requestBodies.find(b=>b.text==='Discovery').planning_mode,'auto');
+  assert.match(e['scenario-run-details'].textContent,/reviewed_template/);
+  assert.match(e['scenario-run-details'].textContent,/"llm_called": false/);
+  assert.equal(e['scenario-diagnostics'].open,false);
+});
+
+test('missing information expands diagnostics while a summary stays visible', async () => {
+  const {context,elements:e}=boot();
+  await new Promise(resolve=>setImmediate(resolve));
+  await context.ScenarioUI.useProfile(data.profiles[0].profile,'fixture');
+  context.scenarioFixture={id:'a'.repeat(32),status:'needs_information',files:[],result:{questions:['Specify application scope'],run_id:'r'}};
+  e['scenario-request'].value='Inspect a service';
+  await e['preview-sample'].onclick();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(e['scenario-diagnostics'].open,true);
+  assert.ok(e['scenario-key-message'].textContent.length>0);
+  assert.match(e['scenario-feedback'].textContent,/Specify application scope/);
+});
+
 test('service inventory folds system rows and telemetry keeps observation context', async () => {
   const {context, elements:e} = boot();
   const profile = structuredClone(data.profiles[0].profile);
@@ -105,7 +132,7 @@ function boot(includeFlow = false) {
     element.checked = /\bchecked\b/.test(match[2]);
     elements[match[3]] = element;
   }
-  elements['library-scope'].value = 'all';
+  elements['library-scope'].value = 'all'; elements['library-platform'].value = 'all'; elements['library-executor'].value = 'all';
   elements['flow-mode'].value = 'normal'; elements['flow-speed'].value = '1';
   const requests = [], requestBodies = [];
   const frames = new Map(); let nextFrame = 0;
@@ -174,8 +201,8 @@ test('library filtering, pagination, empty state and sample selection are wired'
   assert.equal(e['library-list'].children.length, 10);
   e['library-next'].onclick();
   assert.match(e['library-page'].textContent, /2/);
-  e['library-filters'].children.find(button => button.dataset.family === 'dvwa').onclick();
-  assert.equal(e['library-count'].textContent, '11 kịch bản');
+  e['library-scope'].value = 'web'; e['library-scope'].onchange();
+  assert.equal(e['library-count'].textContent, data.items.filter(i=>i.scope.includes('web')).length+' kịch bản');
   e['library-list'].children[0].onclick();
   assert.equal(e['library-detail'].hidden, false);
   const selectedID = e['detail-id'].textContent;
@@ -222,7 +249,7 @@ test('flow view navigation, inspector, offline mode, approval and pause are wire
   e['nav-survey'].onclick();
   assert.equal(e['flow-view'].hidden, true);
   assert.equal(frames.size, 0);
-  assert.ok(requests.every(url => ['/api/meta', '/api/jobs', '/scenario-data.json', '/api/scenarios','/api/scenario-library','/api/telemetry/diagnostic'].includes(url)));
+  assert.ok(requests.every(url => ['/api/meta', '/api/jobs', '/scenario-data.json', '/api/scenarios','/api/scenario-library','/api/telemetry/diagnostic','/api/abilities'].includes(url)));
   assert.equal(context.document.body.classes.has('flow-mode'), false);
 });
 
@@ -303,7 +330,7 @@ test('web review displays grouped apps, unknown HTTPS reason and request evidenc
   assert.equal(e['download-profile'].href, '/api/jobs/f273cfc2e7604db999778e4de0873723/files/target_profile.json');
   await e['transfer-profile'].onclick();
   assert.deepEqual(JSON.parse(e['scenario-profile-json'].textContent), profile);
-  assert.ok(requests.every(url => ['/api/meta','/api/jobs','/scenario-data.json','/api/scenarios','/api/scenario-library','/api/telemetry/diagnostic'].includes(url)));
+  assert.ok(requests.every(url => ['/api/meta','/api/jobs','/scenario-data.json','/api/scenarios','/api/scenario-library','/api/telemetry/diagnostic','/api/abilities'].includes(url)));
 });
 
 test('HTTP-only scope is neutral; duplicate telemetry warning expands to four fields', async () => {
@@ -388,7 +415,7 @@ test('generated plan saves into the library and updates counts without duplicate
   assert.equal(e['scenario-actions'].hidden,false);
   assert.equal(e['scenario-add-library'].disabled,false);
   const original=context.fetch,posts=[];
-  const item={id:'generated-id',name:'Generated fixture',description:'Offline',family:'generated',scope:['endpoint'],abilities:['ability'],yaml:'id: generated-id',file:'scenario_library/test.json',request:{text:'PowerShell sinh cmd',max_steps:4},profile:data.profiles[0].profile};
+  const item={id:'generated-id',job_id:'a'.repeat(32),name:'Generated fixture',description:'Offline',family:'generated',scope:['endpoint'],abilities:['ability'],yaml:'id: generated-id',file:'scenario_library/test.json',request:{text:'PowerShell sinh cmd',max_steps:4},profile:data.profiles[0].profile};
   context.fetch=async(url,options)=>{
     if(url.endsWith('/library')){posts.push(url);return {ok:true,json:async()=>({status:'saved',item})};}
     if(url==='/api/scenario-library')return {ok:true,json:async()=>({items:[item],total:1})};
@@ -399,9 +426,17 @@ test('generated plan saves into the library and updates counts without duplicate
   assert.equal(e['scenario-add-library'].textContent,'Đã thêm vào kho');
   assert.equal(e['library-count'].textContent,'114 kịch bản');
   e['library-filters'].children.find(b=>b.dataset.family==='generated').onclick();
+  assert.equal(e['library-count'].textContent,'1 kịch bản');
+  e['library-search'].value='generated-id'; e['library-search'].oninput();
   assert.equal(e['library-list'].children.length,1);
   e['library-list'].children[0].onclick();e['use-library-sample'].onclick();
   assert.equal(e['scenario-request'].value,'PowerShell sinh cmd');
+  assert.equal(e['reuse-library-plan'].hidden,false);
+  const replayCalls=[];const replayFetch=context.fetch;
+  context.fetch=async(url,options)=>{replayCalls.push([url,options?.method||'GET']);return replayFetch(url,options);};
+  await e['reuse-library-plan'].onclick();
+  assert.ok(replayCalls.some(([url])=>url==='/api/scenarios/'+item.job_id));
+  assert.ok(replayCalls.every(([,method])=>method==='GET'));
 });
 
 test('regenerate opens a distinct job and blocks duplicate requests while pending',async()=>{
@@ -455,7 +490,7 @@ test('execute opens blocked preflight without claiming execution',async()=>{
   await e['scenario-execute'].onclick();
   assert.equal(posts.length,1);assert.match(e['execution-blockers'].textContent,/Agent stale/);
   assert.equal(e['execution-confirm'].disabled,true);
-  assert.equal(e['scenario-run-status'].textContent,'Đã tạo plan và kiểm tra grounding');
+  assert.equal(e['scenario-run-status'].textContent,'Đã tạo kịch bản');
   assert.ok(!requests.some(x=>x.includes('/operations')));
 });
 
@@ -508,7 +543,7 @@ test('execution requires explicit IP and acknowledgement; confirm polls the same
   assert.equal(reportUrl,'/report.html?execution='+'e'.repeat(32));
   assert.equal(posts[0].plan_sha256,'plan-hash');assert.equal(posts[0].confirmed,true);
   await poll();assert.equal(e['execution-status'].textContent,'Các lệnh đã hoàn tất');
-  assert.match(e['execution-detection'].textContent,/Detection: unknown/);
+  assert.match(e['execution-detection'].textContent,/Đánh giá SOC: Chưa đánh giá/);
 });
 
 test('expired preview can be replaced without confirming either preview',async()=>{
@@ -577,7 +612,7 @@ test('budget and provider waits display tokens and do not ask for missing user f
     retry_not_before:'2000-01-01T00:00:00Z',budget_reason:'shared_window_limit',
     token_metrics:{requests:2,actual_total_tokens:null,unknown_usage_requests:2,charged_tokens:10000}}};
   await completeScenario(context,e);
-  assert.match(e['scenario-run-status'].textContent,/ngân sách.*build_plan/);
+  assert.match(e['scenario-run-status'].textContent,/ngân sách.*Lập kế hoạch kịch bản/);
   assert.match(e['scenario-feedback'].textContent,/ước lượng/);
   assert.equal(e['scenario-clarification'].hidden,true);
   assert.equal(e['scenario-resume-button'].disabled,false);
@@ -597,8 +632,8 @@ test('telemetry reload, refresh and exports use only telemetry endpoints and esc
   };
   await context.ScenarioExecutionUI.select({id:'telemetry-job',execution_id:'e'.repeat(32)});
   await new Promise(resolve=>setImmediate(resolve));
-  assert.match(e['telemetry-summary'].textContent,/not_evaluable/);
-  assert.match(e['telemetry-coverage'].textContent,/alerts_only/);
+  assert.match(e['telemetry-summary'].textContent,/Chưa đủ dữ liệu để kết luận/);
+  assert.match(e['telemetry-coverage'].textContent,/Chỉ có cảnh báo/);
   assert.equal(e['telemetry-coverage'].children.length,0);
   assert.ok(e['telemetry-markdown'].href.endsWith('/telemetry/report.md'));
   await e['telemetry-refresh'].onclick();
@@ -620,9 +655,20 @@ test('expected reality shows N/A and unavailable without treating missing identi
   };
   await context.ScenarioExecutionUI.select({id:'comparison-job',execution_id:'e'.repeat(32)});
   await new Promise(resolve=>setImmediate(resolve));
-  assert.match(e['telemetry-coverage'].textContent,/Raw events: unavailable/);
-  assert.match(e['telemetry-coverage'].textContent,/Alert tương quan: unavailable/);
+  assert.match(e['telemetry-coverage'].textContent,/Log chi tiết: chưa có/);
+  assert.match(e['telemetry-coverage'].textContent,/Cảnh báo gắn với phiên: chưa có/);
   assert.match(e['telemetry-metrics'].textContent,/N\/A/);
   assert.match(e['telemetry-metrics'].textContent,/3\/3/);
   assert.deepEqual(posts,[]);
+});
+
+
+test('platform and executor must match the same catalog executor, unknown stays unknown', () => {
+ const items=[{id:'a',abilities:['one','missing']},{id:'b',abilities:['two']}];
+ const records=[{ability_id:'one',executors:[{platform:'windows',name:'psh'},{platform:'linux',name:'sh'}]},{ability_id:'two',executors:[{platform:'windows',name:'cmd'}]}];
+ assert.equal(core.filterExecution(items,records,'windows','sh').length,0);
+ assert.deepEqual(core.filterExecution(items,records,'windows','psh').map(i=>i.id),['a']);
+ assert.equal(core.executionMetadata(items[0],records).complete,false);
+ assert.equal(core.filterExecution(items,[],'windows','all').length,0);
+ assert.equal(core.filterExecution(items,[]).length,2);
 });

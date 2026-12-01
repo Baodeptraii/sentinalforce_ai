@@ -1,21 +1,48 @@
 <!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Báo cáo | SOC Console</title><link rel="stylesheet" href="/report.css"><script defer src="/report.js"></script></head>
-<body><aside class="rail"><a class="brand" href="/">S<span> SOC Console</span></a><p>ĐÁNH GIÁ & BẰNG CHỨNG</p><a href="/">Không gian làm việc</a><a href="/report.html" aria-current="page">Báo cáo thực thi</a><div class="rail-note">Nguồn: CALDERA · Wazuh<br>Đánh giá theo từng phiên</div></aside>
-<main><header><div><p class="eyebrow">SOC / BÁO CÁO</p><h1>Báo cáo thực thi</h1><p class="muted">Đối chiếu kết quả thực thi, telemetry và cảnh báo trong cùng phiên.</p></div><a class="button" href="/">Về Console</a></header>
-<section class="toolbar"><label for="execution">Phiên thực thi<select id="execution"><option value="">Đang tải lịch sử…</option></select></label><button id="reload" type="button">Đọc báo cáo</button><button id="refresh" type="button" disabled>Thu thập lại</button><a id="json" hidden>Tải JSON</a><a id="markdown" hidden>Tải Markdown</a><button id="print" type="button">In / PDF</button></section>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Báo cáo | SOC Console</title><link rel="stylesheet" href="/report.css"><script defer src="/report.js"></script><link rel="stylesheet" href="/shell.css"><script defer src="/shell.js"></script><link rel="stylesheet" href="/refinement.css"><script defer src="/report-insights.js"></script></head>
+<body class="report-page"><svg class="symbols" aria-hidden="true">
+<symbol id="radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 20 4M12 3v3M3 12h3"/><circle cx="12" cy="12" r="1"/></symbol>
+<symbol id="monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+<symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+<symbol id="layers" viewBox="0 0 24 24"><path d="m12 3 10 5-10 5L2 8Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></symbol>
+<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+<symbol id="settings" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle cx="8" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></symbol>
+<symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol>
+<symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+<symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></symbol>
+<symbol id="file" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7Zm0 0v6h5M8 13h8M8 17h5"/></symbol></svg>
+<aside class="sidebar">
+<a class="brand" href="/"><span class="brand-icon"><svg><use href="#radar"/></svg></span><span>SOC<span class="brand-light">Console</span></span></a>
+<div class="workspace"><span class="workspace-icon">S</span><div><strong>SOC Lab</strong><small>Môi trường khảo sát nội bộ</small></div><span class="dots">···</span></div>
+<a href="/#flow" class="workspace-mode"><span>Ứng dụng / Luồng hệ thống</span><span aria-hidden="true">⇄</span></a>
+<p class="nav-label">KHÔNG GIAN LÀM VIỆC</p>
+<nav aria-label="Điều hướng chính"><div class="nav-group"><a href="/#survey" class="nav-item"><svg><use href="#radar"/></svg>Khảo sát mục tiêu</a><a href="/#history" class="nav-item nav-child"><svg><use href="#clock"/></svg>Lịch sử khảo sát</a></div><div class="nav-group"><a href="/#scenario" class="nav-item"><svg><use href="#file"/></svg>Sinh kịch bản</a><a href="/#library" class="nav-item nav-child"><svg><use href="#layers"/></svg>Kho kịch bản</a><a href="/#abilities" class="nav-item nav-child"><svg><use href="#layers"/></svg>Kho hành vi</a></div><a href="/report.html" class="nav-item selected" aria-current="page"><svg><use href="#file"/></svg>Báo cáo thực thi</a><a href="/#config" class="nav-item"><svg><use href="#settings"/></svg>Cấu hình kết nối</a></nav>
+
+
+<button id="theme-toggle" class="button secondary theme-toggle" type="button" aria-pressed="false">☾ Giao diện tối</button></aside><main><header><div><p class="eyebrow">SOC / BÁO CÁO</p><h1>Báo cáo thực thi</h1><p class="muted">Đối chiếu hành vi kiểm thử với bằng chứng và cảnh báo SOC.</p></div><a class="button" href="/">Về Console</a></header>
+<section class="toolbar"><label for="execution">Phiên thực thi<select id="execution"><option value="">Đang tải lịch sử…</option></select></label><button id="reload" type="button">Đọc báo cáo đã lưu</button><button id="refresh" type="button" disabled>Thu thập lại telemetry</button><a id="json" hidden>Tải JSON</a><a id="markdown" hidden>Tải Markdown</a><button id="print" type="button">In / PDF</button></section>
 <p id="message" role="status" aria-live="polite"></p><details class="health"><summary>Thông tin kết nối Wazuh · lần kiểm tra đã lưu</summary><p id="health">Đang đọc lần kiểm tra gần nhất…</p><small>Báo cáo tự cập nhật khi thu thập được log mới; không cần tải lại trang. Chu kỳ mặc định 5 giây, chưa gồm thời gian Wazuh chuyển và lập chỉ mục log. Danh tính hiện tại không tự xác minh danh tính của các phiên lịch sử.</small></details>
-<article id="report" hidden><div class="report-heading"><div><h2 id="target"></h2><p id="window" class="muted"></p></div><span id="mode" class="badge"></span></div><p id="provenance" class="muted mono"></p>
-<section id="cards" class="cards" aria-label="Chỉ số phiên"></section>
+<article id="report" hidden><div class="report-heading"><div><h2 id="scenario-name"></h2><p id="target" class="muted"></p><p id="window" class="muted"></p></div><span id="mode" class="badge"></span></div>
 <div id="status-strip" class="status-strip"></div>
-<div id="verdict" class="verdict" role="status"></div>
+<section id="evaluation" class="panel" aria-labelledby="evaluation-title">
+<h2 id="evaluation-title">Đánh giá kết quả phát hiện</h2><div id="verdict" class="verdict" role="status"></div>
+<div id="evaluation-distribution"></div>
+</section>
+<details class="panel"><summary>Chi tiết kỹ thuật và bằng chứng của phiên</summary>
+<p id="provenance" class="muted mono"></p>
+<section id="cards" class="cards" aria-label="Chỉ số phiên"></section>
+<div id="rule-insights-anchor"></div>
+<details class="panel"><summary>Bằng chứng hành vi &amp; dọn dẹp</summary><p class="chart-subtitle">Phân tích Python từ output của execution. Kết quả này tách biệt với cảnh báo Wazuh.</p><div id="behavior-evidence"></div><p id="cleanup-summary" class="chart-note"></p><details><summary>Điều kiện còn thiếu để đánh giá phát hiện</summary><ul id="detection-requirements"></ul></details></details>
 <div class="chart-grid">
-  <section class="panel"><h2>Liên kết cảnh báo</h2><p class="chart-subtitle">Phân bố alert trong cửa sổ của phiên</p><div id="alert-chart"></div><p class="chart-note">Tương quan với phiên không đồng nghĩa phát hiện đúng kỹ thuật.</p></section>
-  <section class="panel"><h2>Rule xuất hiện nhiều nhất</h2><p class="chart-subtitle">Tối đa 5 rule · theo số tài liệu alert đã thu thập</p><div id="rule-chart"></div><p class="chart-note">Chỉ tính dữ liệu của phiên này, không phải toàn bộ Wazuh.</p></section>
+  <details class="panel"><summary>Cảnh báo của phiên</summary><p class="chart-subtitle">Cảnh báo cùng máy và thời điểm; cảnh báo gắn với phiên chưa đồng nghĩa phát hiện đúng hành vi.</p><div id="alert-chart"></div><p class="chart-note">Tương quan với phiên không đồng nghĩa phát hiện đúng kỹ thuật.</p></details>
+  <details class="panel"><summary>Rule xuất hiện nhiều nhất</summary><p class="chart-subtitle">Tối đa 5 rule · theo số tài liệu alert đã thu thập</p><div id="rule-chart"></div><p class="chart-note">Chỉ tính dữ liệu của phiên này, không phải toàn bộ Wazuh.</p></details>
 </div>
 
-<div class="two-col"><section class="panel"><h2>Độ bao phủ theo bước</h2><p class="muted">Tử số / mẫu số đủ điều kiện đánh giá. N/A khi chưa có mẫu số.</p><div id="rates"></div></section><section class="panel"><h2>Thời gian & tài nguyên</h2><dl id="operations"></dl></section></div>
-<section class="panel"><div class="section-heading"><div><h2>Hành vi · Kỹ thuật · Kết quả</h2><p class="muted">Lệnh hoàn tất, hành vi được kiểm chứng và SOC phát hiện là các kết quả riêng.</p></div><label>Lọc kỹ thuật<select id="technique"><option value="">Tất cả kỹ thuật</option></select></label></div><div class="table-wrap"><table><thead><tr><th>Bước / kỹ thuật</th><th>Lệnh</th><th>Kỳ vọng telemetry</th><th>Quan sát thực tế</th><th>Alert tương quan</th><th>Hành vi</th></tr></thead><tbody id="steps"></tbody></table></div></section>
-<details class="panel"><summary>Tra cứu bằng chứng Wazuh</summary><div class="section-heading"><div><h2>Bản ghi chi tiết</h2><p id="evidence-count" class="muted"></p></div><label>Tìm bằng chứng<input id="search" type="search" placeholder="Rule, event ID, document ID…"></label></div><div class="table-wrap"><table><thead><tr><th>Thời gian</th><th>Rule / mức</th><th>Nguồn / event</th><th>Liên kết với phiên</th><th>Tham chiếu</th></tr></thead><tbody id="evidence"></tbody></table></div><div class="pagination"><button id="previous">Trước</button><span id="page"></span><button id="next">Sau</button></div></details>
-<details class="panel"><summary>Khuyến nghị & bước kiểm chứng</summary><p class="muted">Đề xuất để rà soát; chưa áp dụng thay đổi lên Wazuh.</p><div id="recommendations"></div></details>
-<details class="panel"><summary>Phương pháp đo & giới hạn</summary><ul id="limitations"></ul><p>Precision, recall, F1, độ chính xác liên kết bằng chứng và Recall@K: chưa tính khi chưa có bộ ground truth, nhãn độc lập và dữ liệu truy hồi tương ứng. Không suy ra missed detection từ việc không thấy alert.</p><p>Telemetry coverage = số bước có bằng chứng phù hợp / số bước đủ điều kiện đánh giá nguồn, danh tính, truy vấn và kỳ vọng. Alert coverage dùng các bước có kỳ vọng alert đã xác định, không phải hiệu quả phát hiện tổng thể.</p><p>Khuyến nghị rule cần đối chiếu nguồn log, nội dung sự kiện và rule đang triển khai, sau đó kiểm thử bằng dữ liệu hành vi và hoạt động hợp lệ độc lập.</p></details></article>
-<footer>SOC Evaluation Lab · Báo cáo dựa trên bằng chứng của phiên</footer></main></body></html>
+<details class="panel"><summary>Chỉ số vận hành và đối chiếu kỹ thuật</summary><div class="two-col"><section class="panel"><h2>Mức quan sát theo bước</h2><p class="muted">Tỷ lệ luôn đi kèm mẫu số. N/A nghĩa là chưa đủ tiêu chí để tính, không phải 0%.</p><div id="rates"></div></section><section class="panel"><h2>Thời gian & tài nguyên</h2><dl id="operations"></dl></section></div>
+<section class="panel"><div class="section-heading"><div><h2>Hành vi · Kỹ thuật · Kết quả</h2><p class="muted">Lệnh hoàn tất, hành vi được kiểm chứng và SOC phát hiện là các kết quả riêng.</p></div><label>Lọc kỹ thuật<select id="technique"><option value="">Tất cả kỹ thuật</option></select></label></div><div class="table-wrap"><table><thead><tr><th>Bước / kỹ thuật</th><th>Lệnh</th><th>Log kỳ vọng</th><th>Quan sát thực tế</th><th>Cảnh báo liên quan</th><th>Hành vi</th></tr></thead><tbody id="steps"></tbody></table></div></section>
+</details><details class="panel"><summary>Tra cứu bằng chứng Wazuh</summary><div class="section-heading"><div><h2>Bản ghi chi tiết</h2><p id="evidence-count" class="muted"></p></div><label>Tìm bằng chứng<input id="search" type="search" placeholder="Rule, event ID, document ID…"></label></div><div class="table-wrap"><table><thead><tr><th>Thời gian</th><th>Rule / mức</th><th>Nguồn / event</th><th>Liên kết với phiên</th><th>Tham chiếu</th></tr></thead><tbody id="evidence"></tbody></table></div><div class="pagination"><button id="previous">Trước</button><span id="page"></span><button id="next">Sau</button></div></details>
+<details class="panel"><summary>Gi?i h?n d? li?u c?a phi?n</summary><ul id="limitations"></ul></details>
+</details></article>
+<footer>SOC Evaluation Lab · Báo cáo dựa trên bằng chứng của phiên</footer></main>
+<div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+</body></html>

@@ -1,0 +1,25 @@
+- id: lab-dir-create-000000000004
+  name: Create Lab Demo Namespace with Manifest
+  description: Creates the dedicated EP02 lab directory and a manifest file that marks the namespace as a simulation workspace. No sample data yet; the baseline step that follows adds the sample files.
+  repeatable: false
+  executors:
+  - name: psh
+    platform: windows
+    command: '$ErrorActionPreference = ''Stop''
+
+      $ns = ''#{lab_dir}''
+
+      New-Item -ItemType Directory -Force -Path $ns | Out-Null
+
+      Set-Content -LiteralPath "$ns\manifest.txt" -Value ("EP02 demo namespace; created " + (Get-Date -Format o) + "; simulation workspace")
+
+      $check = Get-ChildItem -LiteralPath $ns -File
+
+      if ($check.Count -lt 1) { Write-Output ''EP02_DIR_ERROR manifest_missing''; exit 1 }
+
+      Write-Output ("EP02_DIR_OK manifest_ready files=" + $check.Count)
+
+      exit 0'
+    timeout: 60
+  technique_id: T1083
+  technique_name: File and Directory Discovery

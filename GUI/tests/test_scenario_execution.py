@@ -144,7 +144,7 @@ class ExecutionTests(unittest.TestCase):
         # Both commands can pass the normal preflight, but the second is outside
         # the restricted one-click policy.
         self.assertEqual(self.preview()['state'], 'ready')
-        with patch.object(execution.threading, 'Thread') as worker:
+        with patch.object(execution.threading, 'Thread') as worker, patch('engine.execution_telemetry.enqueue'):
             blocked = execution.preview('a'*32, self.config, start_on_click=True)
             self.assertEqual(blocked['state'], 'blocked')
             worker.assert_not_called()
@@ -186,7 +186,7 @@ class ExecutionTests(unittest.TestCase):
 
         command = items[-1]['executor']['command']
         items[-1]['executor']['command'] += ' && hostname'
-        with patch.object(execution.threading, 'Thread') as worker:
+        with patch.object(execution.threading, 'Thread') as worker, patch('engine.execution_telemetry.enqueue'):
             self.assertEqual(execution.preview('a'*32, self.config, start_on_click=True)['state'], 'blocked')
             worker.assert_not_called()
             items[-1]['executor']['command'] = command
@@ -235,7 +235,7 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(self.confirm_sync(value)['state'], 'completed')
     def test_duplicate_confirmation_and_concurrent_preview_do_not_create_duplicate_operation(self):
         value=self.preview()
-        with patch.object(execution.threading,'Thread') as thread:
+        with patch.object(execution.threading,'Thread') as thread, patch('engine.execution_telemetry.enqueue'):
             body={'confirmed':True,'target_ip':'192.168.1.150','plan_sha256':value['plan_sha256']}
             execution.confirm(value['id'],body,self.config);execution.confirm(value['id'],body,self.config)
             self.assertEqual(thread.call_count,1)
@@ -415,3 +415,34 @@ class ExecutionTests(unittest.TestCase):
         self.assertTrue(any('origin/port' in x for x in value['preflight']['blockers']))
 
 if __name__=='__main__':unittest.main()
+
+
+class OpenPolicyTests(unittest.TestCase):
+    """Chính sách thực thi mở: mọi ability qua gate cơ học, bỏ gate chính sách."""
+
+    def setUp(self):
+        ExecutionTests.setUp(self)
+        self.config = dict(self.config, execution_policy='open')
+        self.ctx['plan']['metadata'].update(readiness='needs_information',
+            blockers=['Một plan blocker bất kỳ — open policy không kế thừa làm chặn'])
+        self.ctx['steps'][0]['step'].update(readiness='needs_information',
+            prerequisites=[{'condition':'survey.executors:paw','status':'unknown'}])
+    def test_open_policy_allows_non_whitelisted_command(self):
+        self.ctx['steps'][0]['executor']['command'] = 'Get-NetTCPConnection -LocalPort 22'
+        checked = execution.preflight('a'*32, self.config, self.api, self.ctx)
+        self.assertTrue(checked['ready'], checked['blockers'])
+
+    def test_open_policy_still_blocks_unresolved_placeholder(self):
+        self.ctx['steps'][0]['executor']['command'] = "Get-Service -Name '#{service_name}'"
+        self.ctx['steps'][0]['step']['parameters'] = {'service_name': None}
+        self.config['approved_bindings'] = {}
+        checked = execution.preflight('a'*32, self.config, self.api, self.ctx)
+        self.assertFalse(checked['ready'])
+        self.assertTrue(any('Tham số' in b for b in checked['blockers']))
+
+    def test_open_policy_resolves_placeholder_from_plan_parameters(self):
+        self.ctx['steps'][0]['executor']['command'] = "Get-Service -Name '#{service_name}'"
+        self.ctx['steps'][0]['step']['parameters'] = {'service_name': 'WazuhSvc'}
+        checked = execution.preflight('a'*32, self.config, self.api, self.ctx)
+        self.assertTrue(checked['ready'], checked['blockers'])
+        self.assertTrue(any(row['runner_evidence'] for row in checked['steps']))

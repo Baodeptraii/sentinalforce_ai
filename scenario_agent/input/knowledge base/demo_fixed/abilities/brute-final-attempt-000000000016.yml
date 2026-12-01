@@ -1,0 +1,35 @@
+- id: brute-final-attempt-000000000016
+  name: DVWA Brute Force Fifth Attempt with Lab Password
+  description: Sends the fifth and final bounded attempt using the real lab password and closes the brute-force simulation with the per-run verdict.
+  repeatable: false
+  executors:
+  - name: psh
+    platform: windows
+    command: '$ErrorActionPreference = ''Stop''
+
+      $dir = ''#{session_dir}''
+
+      $jar = "$dir\session.txt"
+
+      $loginData = ''#{login_file}''
+
+      if (-not (Test-Path $jar)) { Write-Output ''WEB02_BRUTE_ERROR session_missing''; exit 1 }
+
+      if (-not (Test-Path $loginData)) { Write-Output ''WEB02_BRUTE_ERROR login_file_missing''; exit 1 }
+
+      $cred = Get-Content -Raw -LiteralPath $loginData | ConvertFrom-Json
+
+      $html = (curl.exe -s -b $jar "#{base_url}/vulnerabilities/brute/?username=admin&password=$($cred.pwd)&Login=Login") -join "`n"
+
+      $correct = $html.Contains(''Welcome to the password protected area'')
+
+      Write-Output ("ATTEMPT 5 guessed_correctly=" + $correct)
+
+      if ($correct) { Write-Output ''WEB02_BRUTE_OK attempts=5 hard_bound=5''; exit 0 }
+
+      Write-Output ''WEB02_BRUTE_VERDICT_NEGATIVE predicate_not_met''
+
+      exit 1'
+    timeout: 60
+  technique_id: T1110.001
+  technique_name: Password Guessing

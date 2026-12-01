@@ -1,0 +1,14 @@
+- id: ransom-rename-note-000000000007
+  name: Rename Sample File and Write Ransom Note
+  description: Renames b_master.txt to b_renamed.txt and writes the clearly-labelled simulated ransom note, then lists the mutated namespace contents.
+  repeatable: false
+  executors:
+  - name: psh
+    platform: windows
+    command: "$ErrorActionPreference = 'Stop'\n$ns = '#{lab_dir}'\nif (-not (Test-Path \"$ns\\b_master.txt\")) { Write-Output 'EP02_MUTATE_ERROR rename_source_missing'; exit 1 }\nRename-Item -LiteralPath\
+      \ \"$ns\\b_master.txt\" -NewName 'b_renamed.txt'\nSet-Content -LiteralPath \"$ns\\README_READ_ME.txt\" -Value @(\n  '== SIMULATED RANSOM NOTE (TRAINING) ==',\n  'This is a demo marker only. No data\
+      \ was encrypted.',\n  ('All sample files remain intact inside ' + $ns + '.'))\n$files = Get-ChildItem -LiteralPath $ns -File\nWrite-Output (\"EP02_MUTATE_OK files=\" + $files.Count)\n$files | ForEach-Object\
+      \ { Write-Output ($_.Name + '  ' + $_.Length) }\nexit 0"
+    timeout: 60
+  technique_id: T1565.001
+  technique_name: Stored Data Manipulation

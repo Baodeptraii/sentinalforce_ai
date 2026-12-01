@@ -2,6 +2,14 @@
   name: Beaconing and Simulated Exfiltration to Internal Listener
   description: Sends five bounded HTTP heartbeats to the approved internal listener, then transfers one small synthetic file with SHA256 headers so receipts on both sides can be compared.
   atomic_ordering:
-    - http-beacon-000000000001
-    - file-transfer-000000000002
-  tags: [demo_fixed, endpoint, simulation]
+  - http-beacon-seq1-000000000017
+  - http-beacon-seq2-000000000018
+  - http-beacon-seq3-000000000019
+  - http-beacon-seq4-000000000020
+  - http-beacon-seq5-000000000021
+  - exfil-prep-000000000022
+  - exfil-send-000000000023
+  tags:
+  - demo_fixed
+  - endpoint
+  - simulation

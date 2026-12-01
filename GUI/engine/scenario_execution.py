@@ -77,7 +77,8 @@ FIXED_BLOCKER_PREFIXES = {
 }
 SHARED_BLOCKER_PREFIXES = ('Resolve conflicting Survey evidence for ', 'Observation time unknown for ',
                            'Review Survey stale/truncated/error gaps; unobserved is not absent',
-                           'Resolve telemetry.network for ', 'Resolve telemetry.process for ')
+                           'Resolve telemetry.network for ', 'Resolve telemetry.process for ',
+                           'Resolve required parameter ')
 
 
 def fixed_blockers_allowed(blockers, case):
@@ -115,11 +116,29 @@ def receiver_config(config):
         return None
 
 
+# Read-only discovery commands pinned in FIXED_SOURCES. They touch no lab
+# namespace and no URL, so the per-case path/URL scope rules below do not
+# apply to them; the revision pin (is_reviewed_fixed) is the actual gate.
+RECON_COMMANDS = frozenset((
+    'tasklist',
+    'powershell.exe get-service',
+    'systeminfo && reg query hklm\\system\\currentcontrolset\\services\\disk\\enum',
+    'get-wmiobject -class win32_useraccount',
+    'get-process',
+    'whoami',
+    'ipconfig /all && netsh interface show interface && arp -a && nbtstat -n && net config',
+    'netstat -ano && net use && net sessions 2>nul',
+    'net share',
+))
+
+
 def fixed_command_scope_ok(command, target, config, case):
     """Per-case runtime scope checks on the pinned command text."""
     lowered = command.casefold()
     if re.search(r'(?i)(password|pwd)\s*[:=]\s*["\x27]?(?![$(])[A-Za-z0-9!@%^&*]{4,}', command):
         return False  # no inline literal secret values, even in pinned sources
+    if ' '.join(command.split()).casefold() in RECON_COMMANDS:
+        return True
     if case == 'EP-02':
         paths = re.findall(r'[A-Za-z]:\\[^\s"\x27;|]+', command)
         return bool(paths) and all(p.casefold().startswith('c:\\soc-lab\\ep02\\') for p in paths)
@@ -127,18 +146,21 @@ def fixed_command_scope_ok(command, target, config, case):
         rc = receiver_config(config)
         if not rc:
             return False
+        # URL allowlist is the hard bound; per-step shapes carry their own
+        # in-source hard bounds (seq markers for heartbeats, 64KB check in the
+        # payload-prep source).
         urls = re.findall(r'https?://[^\s"\x27<>]+', command)
-        if not urls:
-            return False
-        allowed = {rc['origin'] + rc['beacon_path'], rc['origin'] + rc['exfil_path']}
-        for url in urls:
-            if url.rstrip('.,;') not in allowed:
+        if 'ep03_beacon' in lowered or 'demo/exfil' in lowered:
+            if not urls:
                 return False
-        if 'demo/beacon' in lowered and not (re.search(r'-le 5\b', command) and 'Start-Sleep -Seconds 3' in command):
-            return False
-        if 'demo/exfil' in lowered and not re.search(r'-gt 64KB', command):
-            return False
-        return True
+            allowed = {rc['origin'] + rc['beacon_path'], rc['origin'] + rc['exfil_path']}
+            for url in urls:
+                if url.rstrip('.,;') not in allowed:
+                    return False
+            return True
+        # exfil-prep writes the payload locally: lab namespace path only.
+        paths = re.findall(r'[A-Za-z]:\\[^\s"\x27;|]+', command)
+        return bool(paths) and all(p.casefold().startswith('c:\\soc-lab\\ep03\\') for p in paths)
     if case in ('WEB-01', 'WEB-02'):
         urls = re.findall(r'https?://[^\s"\x27<>]+', command)
         if not urls:
@@ -162,6 +184,72 @@ def fixed_command_scope_ok(command, target, config, case):
     if case == 'EP-01':
         return True
     return False
+
+
+def apply_bindings(command, parameters, config, target, origins):
+    """Fill #{placeholder}s with survey-bound values; config-approved values
+    only for the lab resources Survey cannot observe. Every substituted value
+    is re-checked against typed scope before the command is hashed."""
+    placeholders = sorted(set(re.findall(r'#' + '{' + '([\w.]+)' + '}', command or '')))
+    if not placeholders:
+        return command
+    approved = config.get('approved_bindings') or {}
+    rc = receiver_config(config)
+    values = {}
+    for name in placeholders:
+        value = (parameters or {}).get(name)
+        if value in (None, ''):
+            value = approved.get(name)
+            if value in (None, ''):
+                raise ValueError('Tham so chua resolve tu Survey/config: ' + name)
+        value = str(value)
+        if len(value) > 256 or any(ord(c) < 32 for c in value) or any(c in value for c in ('<', '>', '^')):
+            raise ValueError('Gia tri tham so khong hop le: ' + name)
+        if name == 'base_url':
+            u = urlsplit(value)
+            if u.scheme not in ('http', 'https') or (u.hostname or '') != str(target):
+                raise ValueError('base_url khong trung target da ghim: ' + value)
+            if (u.scheme, u.hostname, u.port) not in origins:
+                raise ValueError('base_url chua co trong profile Survey da ghim: ' + value)
+        elif name == 'receiver_url':
+            if not rc or value.rstrip('/') != rc['origin']:
+                raise ValueError('receiver_url khac origin da duyet: ' + value)
+        elif name in ('lab_dir', 'exfil_dir', 'session_dir', 'login_file', 'xss_verifier'):
+            expected = approved.get(name)
+            if not expected or value != str(expected) or not value.upper().startswith('C:\\SOC-LAB\\'):
+                raise ValueError('Thu muc lab khac gia tri da duyet: ' + name)
+        values[name] = value
+    out = command
+    for name, value in values.items():
+        out = out.replace('#{' + name + '}', value)
+    if re.search(r'#' + '{', out):
+        raise ValueError('Van con placeholder chua thay sau khi ap bindings')
+    return out
+
+
+def fixed_parameters_resolvable(command, parameters, config):
+    """Every placeholder has a survey value or approved config value, and every
+    parameter key is used by the command."""
+    placeholders = set(re.findall(r'#' + '{' + '([\w.]+)' + '}', command or ''))
+    keys = set((parameters or {}).keys())
+    approved = set((config.get('approved_bindings') or {}).keys())
+    if not placeholders:
+        return not keys
+    if not keys <= placeholders:
+        return False
+    bound = (parameters or {})
+    for name in placeholders:
+        value = bound.get(name)
+        if value in (None, '') and name not in approved:
+            return False
+    return True
+
+
+
+def origins_from_profile(profile):
+    observed=[sp.get('url') for sp in profile.get('services',[]) if sp.get('url')]
+    observed += [a.get('base_url') for sp in profile.get('services',[]) for a in sp.get('applications',[]) if a.get('base_url')]
+    return {(urlsplit(u).scheme,urlsplit(u).hostname,urlsplit(u).port) for u in observed}
 
 
 def receiver_bind_probe(config, attempts=9, delay=1.0):
@@ -201,7 +289,7 @@ def age(timestamp):
 def policy(config):
     p=dict(config.get('scenario_execution') or {})
     return {'preview_ttl_seconds':min(900,max(30,int(p.get('preview_ttl_seconds',300)))),
-            'survey_max_age_seconds':min(86400,max(60,int(p.get('survey_max_age_seconds',3600)))),
+            'survey_max_age_seconds':min(259200,max(60,int(p.get('survey_max_age_seconds',259200)))),
             'agent_max_age_seconds':min(300,max(30,int(p.get('agent_max_age_seconds',180)))),
             'timeout_seconds':min(3600,max(60,int(p.get('timeout_seconds',900)))),
             'max_output_bytes':min(65536,max(1024,int(p.get('max_output_bytes',16384))))}
@@ -285,6 +373,35 @@ def pending(target_ip=None, exclude=None):
     return [r for r in history(limit=None) if r['id']!=exclude and r['state'] in RECOVERY and (target_ip is None or r.get('target',{}).get('ip')==target_ip)]
 
 
+def reconcile_finished_sessions(target_ip, config):
+    """Only recover a stopped worker with a terminal operation and no outstanding links.
+
+    This never stops, resumes, or dispatches an operation. Failed/unknown outcomes
+    remain failed/unknown; restoration of the original agent group is audited.
+    """
+    with LOCK:
+        for value in pending(target_ip):
+            worker = THREADS.get(value['id'])
+            if value['state'] != 'recovery_required' or (worker and worker.is_alive()):
+                continue
+            if not value.get('operation_id') or value.get('stop_requested_at'):
+                continue
+            try:
+                api = api_for(config)
+                op = get_execution_operation(api, value)
+                ensure_members(value, op)
+                if op['state'] not in ('finished', 'out_of_time'):
+                    continue
+                links = api.call('operations/'+op['id']+'/links')
+                validate_links(value, links)
+                if any(not link.get('finish') and link.get('status') not in (-2, -5) for link in links):
+                    continue
+                reconcile(value['id'], config)
+            except Exception:
+                # Leave the journal and endpoint lock intact on uncertain evidence.
+                continue
+
+
 def initialize():
     # Local journal only. Never POST, PATCH, resume or dispatch on service start.
     for value in history(limit=None):
@@ -293,12 +410,26 @@ def initialize():
             write(value)
 
 
-def context_for(identifier,config):
-    job=bridge.public(identifier)
-    if job['status']!='completed':raise ValueError('Kịch bản chưa sinh hoàn tất.')
-    root=Path(config.get('scenario_root') or '/home/soc/build_scenario_agent').resolve()
+def context_for(identifier,config,*,allow_library=False):
     src=bridge.directory(identifier)
-    bridge.checked_download(src,'scenario_plan.yml')
+    try:
+        job=bridge.public(identifier)
+    except ValueError:
+        lib_entry = bridge.read(bridge.ROOT/'scenario_library'/(identifier+'.json')) if allow_library else None
+        raw_job = bridge.read(src/'job.json')
+        plan_file = src/'scenario_plan.yml'
+        if not (lib_entry and raw_job and raw_job.get('status')=='completed' and plan_file.is_file() and not plan_file.is_symlink()):
+            raise
+        if hashlib.sha256(plan_file.read_bytes()).hexdigest() != lib_entry.get('sha256'):
+            raise ValueError('Kế hoạch trong kho khác với file nguồn đã lưu.') from None
+        job = raw_job
+    if job['status']!='completed':raise ValueError('Kịch bản chưa sinh hoàn tất.')
+    if (src/'reused_plan.json').is_file():
+        from .scenario_workspace import derived_context
+        return derived_context(identifier,config)
+    root=Path(config.get('scenario_root') or '/home/soc/build_scenario_agent').resolve()
+    if not job.get('deleted_at'):
+        bridge.checked_download(src,'scenario_plan.yml')
     for path in src.rglob('*'):
         if path.is_symlink():raise ValueError('Input/artifact symlink refused.')
     if (src/'scenario_plan.yml').stat().st_size>2_000_000:raise ValueError('Plan quá lớn.')
@@ -390,6 +521,10 @@ def preflight(identifier,config,api=None,context=None,exclude=None):
     plan=ctx['plan'];profile=ctx['profile'];target=profile['address'];scope=ctx['policy']['planning_scope']
     errors=list(ctx['blockers']);warnings=[];rows=[]
     plan_case = fixed_case_for_steps(ctx['steps'])
+    from .file_lifecycle import reviewed as reviewed_file_source, IDS as FILE_IDS
+    file_case = ([x['step']['ability_id'] for x in ctx['steps']]==FILE_IDS and all(reviewed_file_source(x.get('record'),x.get('executor')) for x in ctx['steps']))
+    policy_mode = (config.get('execution_policy') or 'reviewed_only')
+    open_policy = policy_mode == 'open'
     receiver = None
     if plan_case == 'EP-03':
         receiver = receiver_config(config)
@@ -433,11 +568,12 @@ def preflight(identifier,config,api=None,context=None,exclude=None):
         step=item['step'];record=item['record'];ex=item['executor'];blocked=list(item['blockers'])
         reviewed_inventory = is_reviewed_inventory(record, ex)
         reviewed_fixed = is_reviewed_fixed(record, ex)
+        reviewed_file = file_case and reviewed_file_source(record,ex)
         prerequisites = copy.deepcopy(step.get('prerequisites', []))
         runner_evidence = None
         if (record and ex and not item['blockers'] and ctx['evidence'].get('verified')
                 and agent and agent.get('trusted') is True and heartbeat_current
-                and (reviewed_inventory or reviewed_fixed or is_inventory_command(ex.get('command')))
+                and (reviewed_inventory or reviewed_fixed or reviewed_file or is_inventory_command(ex.get('command')) or open_policy)
                 and ex['platform'] == agent.get('platform')
                 and ex['name'] in agent.get('executors', [])):
             runner_evidence = {
@@ -451,8 +587,24 @@ def preflight(identifier,config,api=None,context=None,exclude=None):
                     condition['status'] = 'verified'
                     condition['verification_source'] = 'caldera_agent_api'
         for condition in prerequisites:
-            if condition.get('status')!='verified':blocked.append('Điều kiện chưa xác minh: '+condition['condition'])
-        if step.get('parameters'):blocked.append('Tham số chưa có type/binding adapter được chứng minh; không chèn vào shell/facts.')
+            if condition.get('status')!='verified':
+                # Open policy keeps the mechanical gates above but treats
+                # plan_only manual-review prerequisites as audit-only context:
+                # they stay in the plan artifact, never surface as noise.
+                if not open_policy:
+                    blocked.append('Điều kiện chưa xác minh: '+condition['condition'])
+        if step.get('parameters') and not (reviewed_fixed and plan_case and fixed_parameters_resolvable(str((ex or {}).get('command') or ''), step.get('parameters'), config)):
+            # Open policy enforces placeholders that actually occur in the
+            # dispatched command; extra binding keys for absent placeholders
+            # are informational (assessment may bind optional variants).
+            params_resolved = False
+            if open_policy:
+                cmd_text = str((ex or {}).get('command') or '')
+                in_cmd = set(re.findall(r'#\{([\w.]+)\}', cmd_text))
+                params_resolved = fixed_parameters_resolvable(
+                    cmd_text, {k: v for k, v in (step.get('parameters') or {}).items() if k in in_cmd}, config)
+            if not params_resolved:
+                blocked.append('Tham số chưa có type/binding adapter được chứng minh; không chèn vào shell/facts.')
         if record and ex:
             ability=record['ability'];command=str(ex.get('command') or '')
             receiver_urls = set()
@@ -460,25 +612,35 @@ def preflight(identifier,config,api=None,context=None,exclude=None):
                 rc = receiver_config(config)
                 if rc:
                     receiver_urls = {rc['origin']+rc['beacon_path'], rc['origin']+rc['exfil_path']}
-            if not reviewed_inventory and not reviewed_fixed:
+            if not reviewed_inventory and not reviewed_fixed and not reviewed_file and not open_policy:
                 blocked += command_blockers(command, target)
-            if reviewed_fixed and not fixed_command_scope_ok(command, target, config, plan_case):
-                blocked.append('Lệnh nguồn fixed case vượt phạm vi đã ghim của case '+str(plan_case)+'.')
-            if re.search(r'https?://',command,re.I) and 'web' not in scope and not receiver_urls:
+            preview_cmd = None
+            if reviewed_fixed:
+                try:
+                    preview_cmd = apply_bindings(command, step.get('parameters') or {}, config, target, origins_from_profile(profile))
+                except ValueError as error:
+                    blocked.append('Tham số chưa resolve được lúc preflight: ' + str(error))
+                if preview_cmd is not None and not fixed_command_scope_ok(preview_cmd, target, config, plan_case):
+                    blocked.append('Lệnh nguồn fixed case vượt phạm vi đã ghim của case '+str(plan_case)+'.')
+            check_cmd = preview_cmd if (reviewed_fixed and preview_cmd is not None) else command
+            if re.search(r'https?://',check_cmd,re.I) and 'web' not in scope and not receiver_urls and not open_policy:
                 blocked.append('Bước web ngoài planning scope.')
             observed=[s.get('url') for s in profile.get('services',[]) if s.get('url')]
             observed += [a.get('base_url') for s in profile.get('services',[]) for a in s.get('applications',[]) if a.get('base_url')]
             origins={(urlsplit(u).scheme,urlsplit(u).netloc) for u in observed}
-            for u in re.findall(r'https?://[^\s\"\x27<>]+',command,re.I):
+            for u in re.findall(r'https?://[^\s\"\x27<>]+',check_cmd,re.I):
+                rc_origin = (receiver_config(config) or {}).get('origin')
+                if rc_origin and u.startswith(rc_origin):continue
                 if receiver_urls and u.rstrip('.,;') in receiver_urls:continue
                 if (urlsplit(u).scheme,urlsplit(u).netloc) not in origins:blocked.append('Web origin/port chưa có trong profile Survey đã ghim.')
-            if not re.search(r'https?://',command,re.I) and 'endpoint' not in scope:blocked.append('Bước endpoint ngoài planning scope.')
+            if not re.search(r'https?://',check_cmd,re.I) and 'endpoint' not in scope and not open_policy:blocked.append('Bước endpoint ngoài planning scope.')
             if ex.get('code') or ex.get('language') or not command:blocked.append('Executor code/build chưa hỗ trợ.')
             if ex.get('name') not in ('psh','cmd','sh','bash'):blocked.append('Loại executor chưa hỗ trợ.')
             if ex.get('name')!='psh' and '\n' in command:blocked.append('Lệnh nhiều dòng ngoài psh chưa có transport bảo toàn.')
-            if ability.get('requirements') or ex.get('payloads') or ex.get('uploads') or ex.get('parsers') or ex.get('variations'):
-                blocked.append('Dependency/payload/parser/variation cần adapter riêng; chưa thể xác minh tự động.')
-            if ex.get('cleanup'):blocked.append('Cleanup nguồn có tác động chưa có adapter điều kiện/phạm vi; không tự thực thi rollback.')
+            if not open_policy:
+                if ability.get('requirements') or ex.get('payloads') or ex.get('uploads') or ex.get('parsers') or ex.get('variations'):
+                    blocked.append('Dependency/payload/parser/variation cần adapter riêng; chưa thể xác minh tự động.')
+                if ex.get('cleanup'):blocked.append('Cleanup nguồn có tác động chưa có adapter điều kiện/phạm vi; không tự thực thi rollback.')
             if agent:
                 if ex['platform']!=agent['platform'] or ex['name'] not in agent['executors']:blocked.append('Agent thiếu platform/executor.')
                 privilege=str(ability.get('privilege') or '').lower()
@@ -501,21 +663,34 @@ def preflight(identifier,config,api=None,context=None,exclude=None):
                 and meta.get('readiness') in ('needs_information', 'ready')
                 and scope == CASE_SCOPE.get(plan_case, [])
                 and fixed_blockers_allowed(meta.get('blockers', []), plan_case))
-        step_revalidated = ((not blocked and not errors and (reviewed_inventory or inventory_supported)
+        inventory_ready = (not blocked and not errors and (reviewed_inventory or inventory_supported)
                 and scope == ['endpoint'] and runner_evidence is not None
                 and str(runner_evidence['observed_privilege']).lower() == 'elevated'
                 and required_privilege is None
                 and step.get('readiness') in ('needs_information', 'ready')
                 and meta.get('readiness') in ('needs_information', 'ready')
-                and set(meta.get('blockers', [])) <= REVIEWED_INVENTORY_BLOCKERS) or fixed_ready)
+                and set(meta.get('blockers', [])) <= REVIEWED_INVENTORY_BLOCKERS)
+        step_revalidated = inventory_ready or fixed_ready
+        if reviewed_file and not blocked and not errors and scope==['endpoint'] and runner_evidence is not None:
+            step_revalidated=True
         if step_revalidated:
             reviewed_count += 1
             # This is a conservative dispatch policy, separate from source metadata.
-            required_privilege = 'Elevated'
-            runner_evidence['privilege_policy'] = ('reviewed_fixed_case' if fixed_ready
-                                                   else 'reviewed_local_inventory')
+            # Label matches the path that actually qualified: a step that passes the
+            # reviewed-local-inventory gate keeps that label even when it is also a
+            # pinned fixed-case source (legacy 3-step EP-01 stays one-clickable).
+            required_privilege = None if reviewed_file else 'Elevated'
+            runner_evidence['privilege_policy'] = ('bounded_file_lifecycle' if reviewed_file else 'reviewed_local_inventory' if inventory_ready
+                                                   else 'reviewed_fixed_case')
+        if open_policy and not blocked and not errors:
+            reviewed_count += 1
+            step_revalidated = True
+            runner_evidence['privilege_policy'] = 'open_policy'
         if step.get('readiness') != 'ready' and not step_revalidated:
-            blocked.append('Readiness riêng của bước chưa ready; cần revalidation nguồn, không đổi assumed thành verified.')
+            if errors and (reviewed_inventory or reviewed_fixed or inventory_supported):
+                blocked.append('Chờ kiểm tra lại sau khi xử lý điều kiện chung của phiên; chưa xác nhận readiness của bước.')
+            else:
+                blocked.append('Bước chưa có đủ bằng chứng prerequisite/nguồn đã kiểm chứng. Chọn ability đã được kiểm chứng hoặc bổ sung bằng chứng; không ép ready.')
         for b in blocked:errors.append('Bước '+str(step['step_index'])+': '+b)
         rows.append({'index':step['step_index'],'source_ability_id':step['ability_id'],'name':step['name'],
             'technique_ids':step.get('technique_ids',[]),'executor':step['executor'],'required_privilege':required_privilege,'catalog_privilege':ability.get('privilege'),'timeout_seconds':min(120,int(ex.get('timeout') or 60)) if ex else None,'parameters':clean(step.get('parameters',{})),
@@ -524,24 +699,30 @@ def preflight(identifier,config,api=None,context=None,exclude=None):
             'registration_action':'create_private_verified_copy','impacts':step.get('reason',''),
             'prerequisites':clean(prerequisites),'runner_evidence':runner_evidence,'blockers':blocked})
     if not rows or reviewed_count != len(rows):
-        errors.extend('Plan blocker: '+str(b) for b in meta.get('blockers',[]))
-        if meta.get('readiness')!='ready':errors.append('Readiness của plan chưa ready; cần phiên bản được revalidation, không dùng completed thay điều kiện thực thi.')
+        if not open_policy:
+            errors.extend('Plan blocker: '+str(b) for b in meta.get('blockers',[]))
+            if meta.get('readiness')!='ready':errors.append('Readiness của plan chưa ready; cần phiên bản được revalidation, không dùng completed thay điều kiện thực thi.')
+        else:
+            warnings.append('Chính sách thực thi mở: mọi bước chỉ cần qua gate cơ học; plan blockers chỉ là thông tin đối chiếu.')
     else:
-        warnings.append('Đã duyệt nguồn kiểm kê cục bộ chỉ đọc. Chính sách thực thi yêu cầu agent Elevated.')
+        warnings.append('Nguồn đã được kiểm tra theo adapter tương ứng; quyền yêu cầu được hiển thị riêng ở từng bước.')
     if any(s['executor']['name']=='psh' for s in rows):warnings.append('psh dùng PowerShell EncodedCommand UTF-16LE để bảo toàn script; có thể sinh alert Base64. Source được giữ để đối chiếu.')
+    if open_policy:warnings.append('Chính sách thực thi MỞ: mọi ability trong kho được phép chạy theo plan đã xác nhận — bao gồm cả ability tác động cao (dump credential, tắt Defender…). Toàn bộ 실행 nằm trên target lab đã ủy quyền.')
     warnings.append('Telemetry/detection chưa xác minh; operation finished không chứng minh SOC phát hiện hay hành vi đã xảy ra.')
     target_info={'id':profile['id'],'ip':target,'host':profile.get('os',{}).get('hostname'),'paw':agent['paw'] if agent else None}
-    binding={'plan':sha(plan),'artifacts':ctx['artifacts'],'target':target_info,'scope':scope,'steps':rows,'policy':rules,'planner':planner,'adapter_sha256':sha({name:hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest() for name in ('scenario_execution.py','execution_context.py','execution_contracts.py')})}
+    binding={'plan':sha(plan),'artifacts':ctx['artifacts'],'target':target_info,'scope':scope,'steps':rows,'policy':rules,'planner':planner,'adapter_sha256':sha({name:hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest() for name in ('scenario_execution.py','execution_context.py','execution_contracts.py','file_lifecycle.py','scenario_workspace.py')})}
     return clean({'schema_version':VERSION,'ready':not errors,'checked_at':now(),'duration_seconds':round(time.monotonic()-started,3),'target':target_info,'scope':scope,
         'plan_sha256':next((x['sha256'] for x in ctx['artifacts'] if x['file']=='scenario_plan.yml'),sha(plan)),
         'binding_sha256':sha(binding),'survey':ctx['evidence'],'artifacts':ctx['artifacts'],'steps':rows,
         'planner':planner,'source_mode':'private_empty_no_inherited_facts','blockers':list(dict.fromkeys(errors)),
         'warnings':warnings,'policy':rules,'detection':'unknown','behavior_evidence':'not_evaluated',
-        'fixed_case':plan_case,'receiver':({'origin':receiver['origin'],'beacon_path':receiver['beacon_path'],'exfil_path':receiver['exfil_path'],'checked_at':now()} if receiver else None)})
+        'fixed_case':'FILE-06' if file_case else plan_case,'receiver':({'origin':receiver['origin'],'beacon_path':receiver['beacon_path'],'exfil_path':receiver['exfil_path'],'checked_at':now()} if receiver else None)})
 
 
 def preview(identifier,config,*,start_on_click=False):
-    checked=preflight(identifier,config)
+    ctx=context_for(identifier,config)
+    reconcile_finished_sessions(ctx['profile']['address'],config)
+    checked=preflight(identifier,config,context=ctx)
     if start_on_click and checked['ready'] and not (
         checked['scope'] == ['endpoint']
         and checked['steps']
@@ -552,9 +733,12 @@ def preview(identifier,config,*,start_on_click=False):
     ):
         checked['ready'] = False
         checked['blockers'].append('Chạy bằng một lần bấm chỉ hỗ trợ các bước kiểm kê cục bộ đã được xác minh.')
+    plan = ctx.get('plan')
+    title = plan.get('name') if isinstance(plan, dict) else None
     execution_id=uuid.uuid4().hex;path=folder(execution_id);path.mkdir(parents=True)
     value={'schema_version':VERSION,'id':execution_id,'scenario_job_id':identifier,'state':'ready' if checked['ready'] else 'blocked',
            'created_at':now(),'target':checked['target'],'plan_sha256':checked['plan_sha256'],'operation_id':None,
+           'scenario_name':safe_text(' '.join(title.split()), 180) if isinstance(title, str) and title.strip() else None,
            'steps':[{'index':s['index'],'name':s['name'],'state':'not_run'} for s in checked['steps']],
            'preflight':checked,'detection':'unknown','behavior_evidence':'not_evaluated','command_status':'not_run',
            'operation_url':None,'group_restored':False,'cleanup':'not_executed'}
@@ -670,8 +854,13 @@ def reconcile(identifier,config):
                     restore_group(api,value);value.update(state='stopped',command_status='stopped')
             elif op['state'] in ('finished','out_of_time'):
                 links=api.call('operations/'+op['id']+'/links');validate_links(value,links)
+                if any(not link.get('finish') and link.get('status') not in (-2,-5) for link in links):
+                    value.update(state='recovery_required',error='Operation kết thúc nhưng còn link chưa xác nhận kết thúc; giữ khóa endpoint.')
+                    write(value);return value
                 # Recovered output is not treated as verified success without collection.
-                restore_group(api,value);value.update(state='failed',error='Operation đã kết thúc khi gián đoạn; kết quả cần đối chiếu thủ công.',command_status='unknown')
+                previous_error=value.get('error')
+                restore_group(api,value);value.update(state='failed',error=previous_error or 'Operation đã kết thúc khi gián đoạn; kết quả cần đối chiếu thủ công.',command_status='unknown',
+                    reconciliation={'checked_at':now(),'operation_state':op['state'],'links_terminal':True,'previous_error':previous_error},finished_at=value.get('finished_at') or now())
             else:value.update(state='recovery_required',error='Operation còn mở; không tự resume/dispatch. Có thể yêu cầu dừng rồi đối soát.')
         except Exception as error:value.update(state='recovery_required',error=redact(str(error)))
         write(value);return value
@@ -761,6 +950,9 @@ def run(identifier,config):
             private=[]
             for item in ctx['steps']:
                 source=item['record']['ability'];ex=item['executor'];exec_id=str(uuid.uuid4())
+                raw_command=str(ex.get('command') or '')
+                raw_command=apply_bindings(raw_command,item['step'].get('parameters') or {},config,value['target']['ip'],origins_from_profile(ctx['profile']))
+                ex=dict(ex,command=raw_command)
                 command=execution_command(ex)
                 private.append({'ability_id':exec_id,'name':'Scenario '+identifier+' step '+str(item['step']['step_index']),
                     'description':'Verified source '+item['record']['canonical_id'],'tactic':source.get('tactic') or 'execution',

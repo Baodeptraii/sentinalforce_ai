@@ -102,7 +102,8 @@ class Workflow:
     @property
     def llm(self):
         if self._llm is None:
-            self._llm = Gemini(self.config)
+            from .llm import make_llm
+            self._llm = make_llm(self.config)
         return self._llm
 
     def check_fingerprints(self, state):
@@ -235,7 +236,10 @@ class Workflow:
                     raise ValueError('Parsed request exceeds pinned scope/step policy')
             questions = validate_request(self.config, r, s['target'])
             if not questions:
-                s['behavior_analysis'] = validate_analysis(s.get('behavior_analysis'), s['text'])
+                # Fixed chain: behaviors are pinned by code, not parsed from the
+                # user text, so their source_quote need not appear verbatim in it.
+                s['behavior_analysis'] = validate_analysis(s.get('behavior_analysis'), s['text'],
+                                                           quote_from_text=not getattr(self, 'case_id', None))
                 if not s['behavior_analysis']['behaviors']:
                     questions.append('Bạn muốn kiểm thử những hành vi cụ thể nào?')
         except Exception as error:
@@ -297,7 +301,7 @@ class Workflow:
                 'rejected_matches': coverage.get('rejected_matches', []) if coverage else [],
                 'coverage': rows}
             write_json(self.run_directory(s)/'grounding_diagnostics.json', s['grounding_diagnostics'])
-            s['next'] = 'ground_behaviors' if s['ground_attempts'] < 2 else 'END'
+            s['next'] = 'ground_behaviors' if s['ground_attempts'] < 3 else 'END'
             if s['next'] == 'END':
                 s.update(status='insufficient_coverage', uncovered_behaviors=[b['description'] for b in s['behavior_analysis']['behaviors'] if b['id'] not in supported])
             return
@@ -316,6 +320,15 @@ class Workflow:
         s['coverage_summary'] = {'required': len(coverage['coverage']), 'supported': len(coverage['coverage']) - len(missing)}
         write_json(self.run_directory(s) / 'behavior_coverage.json', coverage)
         write_json(self.run_directory(s) / 'retrieval.json', s['retrieval'])
+        if missing and not unmodeled and s['ground_attempts'] < 3:
+            # Grounding is model-variance prone: a valid response may still
+            # reject sources for behaviors whose commands exist in the catalog.
+            # One feedback retry before giving up keeps the strict validator.
+            missing_desc = '; '.join(b['description'] for b in s['behavior_analysis']['behaviors'] if b['id'] in missing)
+            s['ground_errors'] = ['Lượt trước chưa ghim nguồn cho các hành vi: ' + missing_desc
+                + '. Yêu cầu nêu rõ lệnh/năng lực cần chạy; xem lại từng candidate trong payload và chỉ từ chối khi lệnh của candidate chắc chắn không đáp ứng hành vi đó.']
+            s['next'] = 'ground_behaviors'
+            return
         if missing or unmodeled:
             s.update(status='insufficient_coverage', next='END', uncovered_behaviors=[
                 b['description'] for b in s['behavior_analysis']['behaviors'] if b['id'] in missing] + unmodeled)
@@ -333,12 +346,21 @@ class Workflow:
                      error='Known required facts exceed context budget; narrow request or adjust the server context budget, not re-survey.')
             return
         instruction = PLAN_PROMPT if not evidence else '''Create a ScenarioPlan matching the response schema, not an executable CALDERA operation. Use app_context identifiers verbatim; omit root objective. Keep metadata schema_version=1.0, mode=plan_only and role=test. Names, techniques, executor privilege and provenance must match catalog. Use only requested behavior matches from retrieval.behavior_coverage. Provide baseline, health checks, source-grounded cleanup review and behavior success criteria; do not claim probes or HTTP 200 prove success. Keep readiness=needs_information and list all compatibility blockers. Parameters must equal the selected executor assessment bindings. Include survey_checks verbatim, plus unknown execution preflight checks. Evidence means historical facts only. Selection sources must reference retrieved records.''' + '\n' + INSTRUCTION
-        s['plan'] = self.llm.generate(instruction, {
-            'app_context': context,
-            'request': s['request'], 'target': model_target(s), 'retrieval': planning_retrieval, **evidence,
-            'repair_errors': s.get('validation_errors', []),
-            'previous_plan': s.get('plan') if s.get('validation_errors') else None},
-            plan_generation_schema(read_schema(self.config.root, 'plan'), context, planning_retrieval, evidence_backed=bool(evidence)))
+        try:
+            s['plan'] = self.llm.generate(instruction, {
+                'app_context': context,
+                'request': s['request'], 'target': model_target(s), 'retrieval': planning_retrieval, **evidence,
+                'repair_errors': s.get('validation_errors', []),
+                'previous_plan': s.get('plan') if s.get('validation_errors') else None},
+                plan_generation_schema(read_schema(self.config.root, 'plan'), context, planning_retrieval, evidence_backed=bool(evidence)))
+        except ValueError as error:
+            # Incomplete draft (e.g. missing sources) is a repairable plan
+            # problem, not a pipeline crash; reuse the bounded repair budget.
+            s['validation_errors'] = ['Plan draft incomplete: ' + str(error)[:400]]
+            s['plan_attempts'] += 1
+            s['next'] = 'build_plan' if s['plan_attempts'] < 2 else 'END'
+            if s['next'] == 'END': s['status'] = 'invalid_plan'
+            return
         if isinstance(getattr(self.llm, 'last_wire_response', None), dict):
             s['raw_generation_response'] = copy.deepcopy(self.llm.last_wire_response)
             s['generation_source_references'] = copy.deepcopy(self.llm.last_source_map)

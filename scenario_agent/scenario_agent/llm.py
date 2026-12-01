@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import sys
 import time
 from .models import api_schema, wire_source_contract, expand_source_references
@@ -181,3 +182,164 @@ id ở gốc plan phải bằng app_context.id, kể cả khi reuse hoặc adapt
 adversary nguồn làm ID plan mới. ID nguồn chỉ nằm trong selection.sources.
 metadata.request_id/target_id lấy nguyên app_context. schema_version=1.0,
 mode=plan_only. Không được khẳng định bất kỳ hành vi đã chạy hoặc đã được duyệt.'''
+
+
+class ChatCompatLLM:
+    """OpenAI Chat Completions transport (DeepSeek, gateways, Ollama-style).
+
+    Cùng interface với Gemini.generate: chuẩn hóa payload, chiếu context,
+    ledger ngân sách, kiểm wire schema — chỉ thay phần vận chuyển HTTP và
+    cách đếm token (không có count API: chỉ dùng estimate).
+    """
+    def __init__(self, config):
+        self.provider = getattr(config, 'llm_provider', 'gemini')
+        self.base_url = getattr(config, 'llm_base_url', '').rstrip('/')
+        self.model = getattr(config, 'llm_model', '') or 'deepseek-chat'
+        key_file = getattr(config, 'llm_api_key_file', '')
+        key = os.getenv('SCENARIO_LLM_API_KEY', '')
+        if not key and key_file:
+            key = Path(key_file).expanduser().read_text(encoding='utf-8').strip()
+        if not key:
+            raise ValueError('DeepSeek/ChatCompat API key missing: set SCENARIO_LLM_API_KEY or key file')
+        self.api_key = key
+        self.timeout_ms = config.gemini_timeout_ms
+        self.progress = config.gemini_progress
+        self.model = self.model or 'deepseek-chat'
+        self._budget_run = 'scenario:standalone:' + uuid.uuid4().hex
+        self._metrics_path = None
+        import httpx
+        self.httpx = httpx
+
+    bind_budget = Gemini.bind_budget
+    _metrics = Gemini._metrics
+
+    def _post(self, payload):
+        headers = {'Authorization': 'Bearer ' + self.api_key, 'Content-Type': 'application/json'}
+        response = self.httpx.post(self.base_url + '/chat/completions', json=payload,
+                                   headers=headers, timeout=self.timeout_ms / 1000)
+        return response
+
+    def generate(self, instruction, data, schema):
+        import httpx
+        is_parse = isinstance(data, dict) and 'request' not in data and 'text' in data and 'app_context' in data
+        phase = 'parse' if is_parse else 'ground_behaviors' if data.get('task') == 'ground_behaviors' else 'build_plan'
+        source_data, wire_schema, source_map = wire_source_contract(data, schema) if phase == 'build_plan' else (data, schema, {})
+        projected = project(source_data, phase)
+        if source_map:
+            source_map = projected['source_references']
+            wire_schema['$defs']['source']['enum'] = list(source_map)
+        wire_data = intern(projected); validate_wire(wire_data, projected)
+        instruction += '\n' + INSTRUCTION
+        if source_map:
+            instruction += '\nOutput sources must be known S1/S2/... from source_references/provenance_ref; backend expands them.'
+        # json_object không enforce schema như Gemini: nhúng schema vào prompt,
+        # validator sau đó vẫn kiểm tra và repair-loop xử lý khi lệch.
+        instruction += '\nTrả về DUY NHẤT một JSON object hợp lệ theo JSON Schema sau (đủ mọi trường required, đúng enum, không thêm trường ngoài properties, không bọc markdown):\n'
+        instruction += json.dumps(api_schema(wire_schema), ensure_ascii=False)
+        self.last_wire_response = None; self.last_source_map = source_map
+        output_limit = int(settings()[phase + '_output'])
+        config = {'system_instruction': instruction, 'max_output_tokens': output_limit}
+        contents = json.dumps(wire_data, ensure_ascii=False, separators=(',', ':'))
+        sizes = estimate({'contents': contents, 'system_instruction': instruction})
+        fingerprint = hashlib.sha256(json.dumps({'contents': contents}, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+        self._last_budget_wait = None
+        self.last_payload_metrics = {**sizes, 'phase': phase,
+            'context_refs': len(wire_data.get('context_references', [])),
+            'candidate_count': sum(len(b.get('candidates', [])) for b in projected.get('behaviors', [])) if phase == 'ground_behaviors' else len(projected.get('retrieval', {}).get('abilities', [])),
+            'compatibility_rows': len(projected.get('compatibility_report', {}).get('candidates', [])),
+            'projection_version': projected.get('context_projection_version')}
+        ledger = Ledger() if hasattr(self, '_budget_run') else None
+        request_id = None; started = time.monotonic(); usage = usage_fields(None); failure = None
+        try:
+            if ledger:
+                allowance = sizes['input_tokens_reserved']
+                request_id = ledger.reserve(self.model, self._budget_run, phase, fingerprint, allowance, output_limit, self.last_payload_metrics)
+                self._metrics(ledger)
+            payload = {'model': self.model, 'temperature': 0, 'stream': False,
+                       'messages': [{'role': 'system', 'content': instruction},
+                                    {'role': 'user', 'content': contents}],
+                       'response_format': {'type': 'json_object'},
+                       'reasoning_effort': 'medium',
+                       'max_tokens': output_limit}
+            started_at = time.monotonic()
+            response = self._post(payload)
+            usage_raw = {}
+            try:
+                body = response.json()
+            except ValueError:
+                body = {}
+            if response.status_code != 200:
+                message = str(body.get('error') or body)[:300] if isinstance(body, dict) else response.text[:200]
+                failure = {'http_status': response.status_code, 'message': message}
+                delay = 60 if response.status_code in (429, 500, 502, 503, 504) else None
+                if ledger and request_id:
+                    ledger.finish(request_id, 'provider_error', usage=usage, error=failure, duration=time.monotonic() - started, retry_after=delay)
+                if response.status_code == 429:
+                    raise QuotaExceeded('DeepSeek rate limit', delay, failure) from None
+                kind = ServiceUnavailable if response.status_code in (429, 500, 502, 503, 504) else GeminiAPIError
+                raise kind(response.status_code, str(response.status_code), message, delay, failure) from None
+            content = ((body.get('choices') or [{}])[0].get('message') or {}).get('content') or ''
+            usage_raw = body.get('usage') or {}
+            usage = {'input_tokens': usage_raw.get('prompt_tokens'),
+                     'output_tokens': usage_raw.get('completion_tokens'),
+                     'total_tokens': usage_raw.get('total_tokens'),
+                     'cached_tokens': None, 'thinking_tokens': None}
+            draft_text = str(content)
+            if draft_text.startswith('```'):
+                draft_text = re.sub(r'^```[a-zA-Z]*\s*', '', draft_text)
+                draft_text = re.sub(r'\s*```$', '', draft_text)
+            if ledger and request_id:
+                ledger.finish(request_id, 'success', usage=usage, duration=time.monotonic() - started)
+            validate_wire(wire_data, projected)
+            if not draft_text.strip():
+                raise ValueError('Provider returned no JSON text')
+            try:
+                draft = json.loads(draft_text)
+            except json.JSONDecodeError:
+                # Tự-sửa 1 lượt: gửi lại đúng văn bản lỗi, yêu cầu JSON hợp lệ.
+                fix_payload = {'model': self.model, 'temperature': 0, 'stream': False,
+                    'response_format': {'type': 'json_object'},
+                    'messages': [{'role': 'system', 'content': 'Sửa văn bản sau thành MỘT JSON object hợp lệ. Chỉ trả về JSON, không thêm chữ.'},
+                                 {'role': 'user', 'content': draft_text[:6000]}],
+                    'max_tokens': output_limit}
+                fix_response = self._post(fix_payload)
+                fix_body = fix_response.json()
+                draft_text = ((fix_body.get('choices') or [{}])[0].get('message') or {}).get('content') or ''
+                usage_fix = fix_body.get('usage') or {}
+                usage = {'input_tokens': (usage.get('input_tokens') or 0) + (usage_raw.get('prompt_tokens') or 0) + (usage_fix.get('prompt_tokens') or 0),
+                         'output_tokens': (usage.get('output_tokens') or 0) + (usage_raw.get('completion_tokens') or 0) + (usage_fix.get('completion_tokens') or 0),
+                         'total_tokens': (usage.get('total_tokens') or 0) + (usage_raw.get('total_tokens') or 0) + (usage_fix.get('total_tokens') or 0),
+                         'cached_tokens': None, 'thinking_tokens': None}
+                draft = json.loads(draft_text)
+            check_response_refs(draft)
+            result = expand_source_references(draft, source_map) if source_map else draft
+            self.last_wire_response = draft
+            if getattr(self, 'progress', False):
+                print(f'[ChatCompat] {phase}: response received after {time.monotonic() - started:.1f}s', file=sys.stderr, flush=True)
+            return result
+        except BudgetWait as error:
+            if ledger: self._metrics(ledger, error)
+            raise
+        except httpx.HTTPStatusError:
+            if ledger and request_id: ledger.finish(request_id, 'provider_error', error={'kind': 'http_status_error'}, duration=time.monotonic() - started)
+            raise ServiceUnavailable(None, 'HTTP_ERROR', 'provider http error', 60) from None
+        except httpx.TransportError as error:
+            if ledger and request_id: ledger.finish(request_id, 'transport_unknown', usage=usage, error={'type': type(error).__name__}, duration=time.monotonic() - started, retry_after=60)
+            raise ServiceUnavailable(None, 'TRANSPORT_ERROR', type(error).__name__, 60) from None
+        except json.JSONDecodeError as error:
+            if ledger and request_id: ledger.finish(request_id, 'invalid_json', usage=usage, error={'type': type(error).__name__}, duration=time.monotonic() - started)
+            raise ValueError('Provider returned invalid JSON: ' + str(error)[:120]) from None
+        except Exception as error:
+            if ledger and request_id: ledger.finish(request_id, 'invalid_response', usage=usage, error={'type': type(error).__name__}, duration=time.monotonic() - started)
+            raise
+        finally:
+            if ledger: self._metrics(ledger)
+
+
+def make_llm(config):
+    """Chọn transport theo SCENARIO_LLM_PROVIDER: 'gemini' (mặc định) hoặc
+    'chat_compat'/'deepseek' — OpenAI Chat Completions json_object."""
+    provider = (os.getenv('SCENARIO_LLM_PROVIDER') or 'gemini').strip().lower()
+    if provider in ('deepseek', 'chat_compat', 'openai'):
+        return ChatCompatLLM(config)
+    return Gemini(config)

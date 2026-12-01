@@ -1,0 +1,15 @@
+- id: dvwa-security-low-000000000010
+  name: Set DVWA Security Level to Low
+  description: Solves the security page CSRF token when present, submits security=low and verifies the level selection in the response.
+  repeatable: false
+  executors:
+  - name: psh
+    platform: windows
+    command: "$ErrorActionPreference = 'Stop'\n$dir = '#{session_dir}'\n$jar = \"$dir\\session.txt\"\nif (-not (Test-Path $jar)) { Write-Output 'DVWA_SECURITY_ERROR session_missing'; exit 1 }\n$secPage\
+      \ = curl.exe -s -b $jar \"#{base_url}/security.php\"\n$shtml = $secPage -join \"`n\"\n$secToken = [regex]::Match($shtml, '[a-f0-9]{32}').Value\nif ($secToken) {\n  curl.exe -s -b $jar --data \"security=low&seclev_submit=Submit&user_token=$secToken\"\
+      \ \"#{base_url}/security.php\" | Out-Null\n} else {\n  curl.exe -s -b $jar --data \"security=low&seclev_submit=Submit\" \"#{base_url}/security.php\" | Out-Null\n}\n$final = (curl.exe -s -b $jar \"\
+      #{base_url}/security.php\") -join \"`n\"\nif ($final -notmatch 'low.{0,6}selected') { Write-Output 'DVWA_SECURITY_ERROR level_unverified'; exit 1 }\nWrite-Output 'DVWA_SECURITY_OK security=low'\n\
+      exit 0"
+    timeout: 60
+  technique_id: T1078
+  technique_name: Valid Accounts

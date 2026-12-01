@@ -87,16 +87,28 @@ def public(identifier):
     if not job or job.get('deleted_at'):
         raise ValueError('Không tìm thấy lượt lập kế hoạch.')
     progress = read(folder / 'progress.json', {})
+    if not isinstance(progress, dict):
+        progress = {}
+    result = {} if job['status'] in ('running', 'cancelling') else read(folder / 'result.json', {})
+    if not isinstance(result, dict):
+        result = {}
+    events = progress.get('events') if isinstance(progress.get('events'), list) else None
+    if not events and isinstance(result.get('events'), list):
+        events = result.get('events')
+    events = events or []
     if job['status'] in ('running', 'cancelling'):
         job['phase'] = progress.get('phase', 'starting')
-        job['events'] = progress.get('events', [])
+        job['events'] = events
         job['token_metrics']=progress.get('token_metrics')
         for state_path in (folder/'runs').glob('*/state.json'):
             if state_path.is_symlink() or any(p.is_symlink() for p in state_path.parents):continue
             if read(state_path,{}).get('run_id')==progress.get('run_id'):
                 job['token_metrics']=read(state_path.parent/'token_metrics.json',job['token_metrics'])
                 break
-    job['result'] = {} if job['status'] in ('running', 'cancelling') else read(folder / 'result.json', {})
+    else:
+        job['phase'] = progress.get('phase') or result.get('resume_phase') or result.get('phase') or job['status']
+        job['events'] = events
+    job['result'] = result
     # Expose the effective request for historical jobs without changing saved files.
     result = job['result']
     if result.get('run_id') and 'analyzed_behaviors' not in result:
@@ -121,12 +133,41 @@ def public(identifier):
     job['survey'] = {k: provenance.get(k) for k in ('survey_run_id', 'survey_finished_at', 'evidence_quality')}
     if job['status'] == 'completed' and (folder / 'scenario_plan.yml').is_file():
         job['yaml'] = (folder / 'scenario_plan.yml').read_text(encoding='utf-8')
+        # Tên kế hoạch để hiển thị trong lịch sử; bung dòng fold của safe_dump.
+        lines = job['yaml'].splitlines()
+        for i, line in enumerate(lines):
+            if line.startswith('name: '):
+                name = line[6:].strip()
+                j2 = i + 1
+                while j2 < len(lines) and lines[j2].startswith('  ') and lines[j2].strip():
+                    name += ' ' + lines[j2].strip()
+                    j2 += 1
+                job['plan_name'] = name.strip("'")
+                break
     return job
+
+
+def plan_name_of(folder):
+    plan = folder / 'scenario_plan.yml'
+    if not plan.is_file() or plan.is_symlink():
+        return None
+    lines = plan.read_text(encoding='utf-8').splitlines()
+    for i, line in enumerate(lines):
+        if line.startswith('name: '):
+            name = line[6:].strip()
+            j = i + 1
+            while j < len(lines) and lines[j].startswith('  ') and lines[j].strip():
+                name += ' ' + lines[j].strip()
+                j += 1
+            return name.strip("'")
+    return None
 
 
 def history():
     rows = [read(p) for p in OUTPUTS.glob('*/job.json') if not p.is_symlink() and not p.parent.is_symlink()]
     rows = [row for row in rows if row and not row.get('deleted_at')]
+    for row in rows:
+        row['plan_name'] = plan_name_of(OUTPUTS / row['id']) or ((row.get('text','').strip()[:70] + '…') if row.get('text') else None)
     return sorted(rows, key=lambda j: j['created_at'], reverse=True)[:100]
 
 
@@ -223,15 +264,29 @@ def start(data, config, resume_id=None):
             if data.get('input_kind') == 'survey_v2' and not data.get('survey_run_id'): raise ValueError('Survey v2 cần survey_run_id; không hạ xuống profile_only.')
             source = survey_snapshot(data['survey_run_id'], loader) if data.get('survey_run_id') else None
             from . import fixed_case_registry
-            from .runtime_fixed_cases import CASE_SCOPE, CASE_CHAINS, CASE_TITLES, CASE_REQUEST_TEXT
+            from .runtime_fixed_cases import CASE_SCOPE, CASE_CHAINS, CASE_TITLES
+            planning_mode=data.get('planning_mode','auto')
+            if planning_mode not in ('auto','fixed','ai'):
+                raise ValueError('Chế độ lập kế hoạch không hợp lệ.')
+            if planning_mode=='ai' and data.get('case_id'):
+                raise ValueError('Không kết hợp chế độ AI với case cố định.')
+            if planning_mode=='fixed' and not data.get('case_id'):
+                raise ValueError('Chọn một case demo cố định.')
             if data.get('case_id'):
                 fixed = fixed_case_registry.resolve_case(data['case_id'])
+            elif planning_mode=='ai':
+                fixed = None
             else:
                 fixed = fixed_case_registry.classify_case(data.get('text') or '')
             user_text = data.get('text')
+            user_scope = list(data.get('scope') or [])
+            user_max_steps = data.get('max_steps')
             if fixed:
                 case_id = fixed['case_id']
-                data = dict(data, text=CASE_REQUEST_TEXT[case_id], scope=list(CASE_SCOPE[case_id]),
+                # Lựa chọn người dùng (text, scope, max_steps) giữ nguyên ở mọi
+                # nơi hiển thị (request.json, lịch sử); policy nội bộ ghim theo
+                # case ở dưới, nội dung thực thi ghim bằng case_id FixedWorkflow.
+                data = dict(data, scope=list(CASE_SCOPE[case_id]),
                             max_steps=len(CASE_CHAINS[case_id]))
             incoming = dict(data)
             if source: incoming['profile'] = loader.planning_target(source)
@@ -255,12 +310,13 @@ def start(data, config, resume_id=None):
                      'title': CASE_TITLES[fixed['case_id']]})
             for name, value in [('target_profile.json', profile), ('planning_target.json', adapted),
                                 ('policy.json', policy), ('provenance.json', provenance),
-                                ('request.json', {'text': data['text'], 'scope': policy['planning_scope'], 'max_steps': policy['max_steps'], 'survey_run_id':data.get('survey_run_id'), 'input_kind':'survey_v2' if source else 'profile_only'})]:
+                                ('request.json', {'text': user_text, 'scope': user_scope, 'max_steps': user_max_steps, 'survey_run_id':data.get('survey_run_id'), 'input_kind':'survey_v2' if source else 'profile_only'})]:
                 save(folder / name, value)
             input_manifest = loader.snapshot(source, folder/'input', {'text': data['text']}, policy) if source else None
             job = {'id': identifier, 'status': 'running', 'created_at': now(),
                    'target_id': profile['id'], 'target_ip': profile['address'], 'text': data['text'],
                    'mode': 'plan_only', 'execution_authorized': False,
+                   'planning_engine':'fixed_demo' if fixed else 'llm_rag',
                    'fixed_case': {'case_id': fixed['case_id'], 'title': CASE_TITLES[fixed['case_id']],
                                   'matched_by': fixed['matched_by']} if fixed else None}
             if input_manifest:

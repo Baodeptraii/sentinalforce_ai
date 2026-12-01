@@ -106,7 +106,19 @@ def collect(request, agent, endpoint, config, directory, update, log):
                                            'evidence': [{'source': '02_endpoint.json#/data/telemetry_observations/' + field, **observation}]}
     options = config.get('telemetry', {})
     binding = options.get('targets', {}).get(request['target_ip']) if options.get('enabled') is True else None
-    if binding:
+    if options.get('enabled') is True and options.get('provider')=='report_connector':
+        try:
+            from .survey_wazuh import observe
+            raw=observe(directory.parent.parent,request,agent,endpoint)
+            result['manager']={k:v for k,v in raw.items() if k!='samples'}
+            for sample in raw.get('samples',[]):
+                field=sample['field']
+                result['values'][field]=True
+                result['checks'][field].update(status='observed',reason='Đã đọc bằng chứng cùng endpoint qua Wazuh Indexer; không phải kết luận detection.')
+                result['checks'][field]['evidence'].append(sample)
+        except Exception:
+            result['manager']={'status':'check_failed','reason':'Không xác minh được Wazuh API/Indexer; kiểm tra connector dùng chung với Report.'}
+    elif binding:
         if binding.get('hostname', '').casefold() != agent['host'].casefold():
             result['manager'] = {'status': 'identity_mismatch'}
         else:

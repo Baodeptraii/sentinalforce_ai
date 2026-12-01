@@ -62,12 +62,21 @@
       (scope === 'all' || item.scope.includes(scope)) &&
       (!needle || searchable([item.name, item.description, item.id, item.file, ...item.abilities].join(' ')).includes(needle)));
   }
+  function executionMetadata(item, abilities) {
+    const matches = item.abilities.map(id => abilities.filter(a => a.ability_id === id || a.record_id === id));
+    return {complete: matches.length > 0 && matches.every(rows => rows.length > 0 && rows.every(a => a.executors?.length)),
+      records: matches.flat(), executors: matches.flat().flatMap(a => a.executors || [])};
+  }
+  function filterExecution(items, abilities, platform = 'all', executor = 'all') {
+    return items.filter(item => (platform === 'all' && executor === 'all') ||
+      executionMetadata(item, abilities).executors.some(e => (platform === 'all' || e.platform === platform) && (executor === 'all' || e.name === executor)));
+  }
   function preview(source) {
     // Return the exact existing YAML; request/profile are not used to fake AI output.
     const base = source.file.split('/').pop().replace(/\.(ya?ml)$/i, '').replace(/[^a-zA-Z0-9_-]/g, '_');
     return { yaml: source.yaml, filename: base + '.sample.yml', steps: source.abilities.length };
   }
-  const exported = { MAX_PROFILE_BYTES, validateProfile, readProfile, filterScenarios, preview };
+  const exported = { MAX_PROFILE_BYTES, validateProfile, readProfile, filterScenarios, executionMetadata, filterExecution, preview };
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
   else root.ScenarioCore = exported;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -141,7 +141,7 @@ class SurveyInputV2Tests(unittest.TestCase):
         self.assertLess(len(result['plan']['metadata']['steps']), self.policy['max_steps'])
 
     def test_mock_lies_fail_bounded_repair_without_yaml(self):
-        for attack in ('fake_fact', 'unrelated_fact', 'binding', 'downgrade', 'hide_blockers', 'verified_telemetry', 'extra_step'):
+        for attack in ('fake_fact', 'unrelated_fact', 'binding', 'downgrade', 'verified_telemetry', 'extra_step'):
             with self.subTest(attack=attack):
                 result, _ = self.run_mock(attack)
                 self.assertEqual(result['status'], 'invalid_plan', result.get('error'))
@@ -149,6 +149,17 @@ class SurveyInputV2Tests(unittest.TestCase):
                 folder = self.config.runs/result['run_folder']
                 self.assertFalse((folder/'scenario_plan.yml').exists())
                 self.assertFalse(json.loads((folder/'validation_report.json').read_text())['plan_valid'])
+
+    def test_hidden_blockers_are_reinjected_not_accepted(self):
+        # Omitting assessment blockers no longer slips a plan through: the
+        # validator reinjects the deterministic blocker set into the plan.
+        result, _ = self.run_mock('hide_blockers')
+        self.assertEqual(result['status'], 'completed', result.get('error'))
+        folder = self.config.runs/result['run_folder']
+        plan = (folder/'scenario_plan.yml').read_text(encoding='utf-8')
+        self.assertNotIn('All good', plan)
+        self.assertTrue(result['plan']['metadata']['blockers'])
+        self.assertTrue(any(n.get('action') == 'rebuild_assessment_blockers' for n in result.get('plan_normalizations', [])))
 
     def test_policy_expansion_rejected_before_retrieval(self):
         result, mock = self.run_mock('scope')
@@ -261,7 +272,8 @@ class SurveyInputV2Tests(unittest.TestCase):
         from engine.survey import load_config
         import app
         jobs = self.base/'jobs'; jobs.mkdir()
-        body = {'survey_run_id': self.bundle['survey_context']['survey_run_id'], 'text': TEXT, 'scope': ['web'], 'max_steps': 4}
+        body = {'survey_run_id': self.bundle['survey_context']['survey_run_id'], 'text': TEXT, 'scope': ['web'], 'max_steps': 4,
+                'planning_mode': 'ai'}
         with patch.object(bridge, 'OUTPUTS', jobs), patch.object(bridge, 'ACTIVE', None), patch.object(bridge.threading, 'Thread'):
             job = bridge.start(body, dict(load_config(), scenario_root=str(self.config.root)))
             folder = jobs/job['id']

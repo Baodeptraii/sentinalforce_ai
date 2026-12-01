@@ -20,24 +20,66 @@ REVIEWED_INVENTORY = {
 # catalog revision, pinned executor platform/name). A revision change here is
 # a new review, never an automatic accept.
 FIXED_SOURCES = {
-    'session-bootstrap-000000000001': (frozenset(('WEB-01', 'WEB-02')),
-        'f75fadc0630198820cb6d56975e70f4209d2644b8f25e6d61f80fcc82c28c248', ('windows', 'psh')),
-    'lab-dir-baseline-000000000001': (frozenset(('EP-02',)),
-        '8b398f158e6ba43117a0144834e8b4e9f0b77db5ea962759025b0be38ae1017b', ('windows', 'psh')),
-    'ransom-file-ops-000000000002': (frozenset(('EP-02',)),
-        '11489eff841db197cd2efaacbe4c2288352114e427c41152287ef8f7dc8d707c', ('windows', 'psh')),
+    # EP-01 stock sources
+    'f8de05d1741dcc468f772ab0ff4dac72': (frozenset(('EP-01',)),
+        'b1e6e8fbdfccdac5272e8448ce3a5c068fe7dcbe012dd01027371941b238bf4f', ('windows', 'cmd')),
+    'a6bff7612c9f5dec9c44574181feac26': (frozenset(('EP-01',)),
+        'a663dffdf90c8d17b588ef389a01a24144b45191ff22eb78dc641f5e67c96139', ('windows', 'cmd')),
+    'dca8b042fcdffcc1f5cddcff4122c434': (frozenset(('EP-01',)),
+        '43dd478d4df62b1b346111f786dfdc6350031f30954541422bd860943d83e627', ('windows', 'cmd')),
+    'feaced8f-f43f-452a-9500-a5219488abb8': (frozenset(('EP-01',)),
+        'b8654bcc5d054e5312e5526a313fa4e1ac6848e1bd401495b158968ac079d12b', ('windows', 'psh')),
+    '670f7a429a198da72915103c264bded4': (frozenset(('EP-01',)),
+        'a40758abf82a827cd601f6daab9a920e8b4a43ae3b9c6ba4a3eec13241d31263', ('windows', 'cmd')),
+    'e06fb51c7690053f4bee3efd998a621b': (frozenset(('EP-01',)),
+        'a44820b1487dd893aadcd3492bdeb392186a8994c9790c384ad06c8de3cce737', ('windows', 'cmd')),
+    # EP-02 split sources
+    'lab-dir-create-000000000004': (frozenset(('EP-02',)),
+        '2b61b4798a565770e507d805bf5fe9315ea2bfa72c6cd9284a4dc0634ce0a617', ('windows', 'psh')),
+    'lab-files-hash-000000000005': (frozenset(('EP-02',)),
+        'a0cca545832ea1e4ae4ee839466dc31dc29378a4ded38715f3db121c039a1e70', ('windows', 'psh')),
+    'ransom-append-000000000006': (frozenset(('EP-02',)),
+        '801415e7c46e6cef232ebc99bbb43d457ebeab8a513dc7b58a95d9bf1e58cbee', ('windows', 'psh')),
+    'ransom-rename-note-000000000007': (frozenset(('EP-02',)),
+        'dc490fbb8cadf93d965063fb00b91113895f096922684c0e08ed8b48f0451341', ('windows', 'psh')),
     'scoped-cleanup-000000000003': (frozenset(('EP-02',)),
-        '72cae945e891c57285d39c7e91706952ff0128bf44ac7a1c740b7f86a6911565', ('windows', 'psh')),
-    'http-beacon-000000000001': (frozenset(('EP-03',)),
-        '43426d5ecf65f5ac9d229efb715b402ebced7bab0a5882cf453f6c700e7979c1', ('windows', 'psh')),
-    'file-transfer-000000000002': (frozenset(('EP-03',)),
-        '089386229b6775a89819938a7dc763fa77bd1054fd742152806aa082450a5241', ('windows', 'psh')),
-    'sqli-union-probe-000000000002': (frozenset(('WEB-01',)),
-        '5f66328bb07b995e4b284e64dcde61763743a8e3f3a5958fd4cadce7b2a0bf38', ('windows', 'psh')),
-    'xss-browser-proof-000000000003': (frozenset(('WEB-01',)),
-        'e233ff633214be56be10fc890db42a07485daef16fc2b4b11ae748316e031727', ('windows', 'psh')),
-    'brute-force-bounded-000000000002': (frozenset(('WEB-02',)),
-        'da465e5393ac28a1ef84e91828b34dd2abeb9098f609b2f5b631708150518193', ('windows', 'psh')),
+        '56d84b9d0afc0b0360f520bb836e4ada3f7161808eb79d48e507dd5d143af186', ('windows', 'psh')),
+    # WEB session split sources (WEB-01 + WEB-02)
+    'dvwa-login-page-000000000008': (frozenset(('WEB-01', 'WEB-02')),
+        '9bcdaec382fda790e97c53a056dd7b193363a7549597ffa442a4b1582a759e8c', ('windows', 'psh')),
+    'dvwa-login-post-000000000009': (frozenset(('WEB-01', 'WEB-02')),
+        '38762eb3f98ff33621c934b30020de7e960606ee71e5a5ab483e5f388558b72a', ('windows', 'psh')),
+    'dvwa-security-low-000000000010': (frozenset(('WEB-01', 'WEB-02')),
+        '212680927154f33fb8e23b5fdbe034cfe821b9a71fc290b2416f25446ccebf60', ('windows', 'psh')),
+    # WEB-01 split sources
+    'sqli-baseline-000000000011': (frozenset(('WEB-01',)),
+        '1bf5470a1f041d3821bc5e5ceef5e4b41081b0dd923980dbcc951ab4024a1408', ('windows', 'psh')),
+    'sqli-union-probe-000000000012': (frozenset(('WEB-01',)),
+        '111d5c6c27d29fcf2b95dd27a676f536b04ed5b1e0dbdc47cfd48dbf6f398cce', ('windows', 'psh')),
+    'xss-reflection-000000000013': (frozenset(('WEB-01',)),
+        'e1297dfc200c7c31f507f414f17e0b7d4b117a3d452b2ce3e6d398bfa1943036', ('windows', 'psh')),
+    'xss-browser-exec-000000000014': (frozenset(('WEB-01',)),
+        '879d9336a48b91f55fde648b84ac9f2ec9b61549a057870e6ed1ab4697ef6599', ('windows', 'psh')),
+    # WEB-02 split sources
+    'brute-wrong-attempts-000000000015': (frozenset(('WEB-02',)),
+        '1ac45d9355be6ac5be35524bb81cf2fe7da1b2763d4574f6dc3c4d9f25dfafab', ('windows', 'psh')),
+    'brute-final-attempt-000000000016': (frozenset(('WEB-02',)),
+        '9c68e194aa88c4c420aac309870bc1f2707f9764de70cfb2170049faf067d3c4', ('windows', 'psh')),
+    # EP-03 split sources
+    'http-beacon-seq1-000000000017': (frozenset(('EP-03',)),
+        '4ccf64ca8caa9383f0c0b2154fc3287cb5f0ca8e19fb6fa96b150fc892c5ceac', ('windows', 'psh')),
+    'http-beacon-seq2-000000000018': (frozenset(('EP-03',)),
+        'dc0b7c53909400402eb7091f7da69d478f1d9cb2a3ea4ba23c4245de64050775', ('windows', 'psh')),
+    'http-beacon-seq3-000000000019': (frozenset(('EP-03',)),
+        '9bb2437f823c93ffd846065f970a72eb47617b05d2b8aedef839779b1156a92b', ('windows', 'psh')),
+    'http-beacon-seq4-000000000020': (frozenset(('EP-03',)),
+        '6b5ae257349f8ec1d9844537b8fa77ebe665b846d2a0a3557dbbdfc8de557908', ('windows', 'psh')),
+    'http-beacon-seq5-000000000021': (frozenset(('EP-03',)),
+        '9ed42b95a938aeec9837d40e10ffb115ce49f5ca93051df405295af758b387e2', ('windows', 'psh')),
+    'exfil-prep-000000000022': (frozenset(('EP-03',)),
+        'a949fd3b08770fe1affa52c469a41f411eb94bcbb5328063a33dbdd1f0263762', ('windows', 'psh')),
+    'exfil-send-000000000023': (frozenset(('EP-03',)),
+        '20db68db96a287f8f6601dc748793887f7c49f175f48ecedf38e1b13f9b4c715', ('windows', 'psh')),
 }
 
 
@@ -55,6 +97,11 @@ def is_reviewed_fixed(record, executor):
 
 def fixed_case_for_steps(steps):
     """The single fixed case shared by all steps, or None (mixed/unpinned)."""
+    inventory_ids=list(REVIEWED_INVENTORY)
+    if (len(steps)==len(inventory_ids)
+        and [item.get('record',{}).get('canonical_id') for item in steps]==inventory_ids
+        and all(is_reviewed_inventory(item.get('record'),item.get('executor')) for item in steps)):
+        return 'EP-01'
     import functools
     sets = []
     for item in steps:
@@ -149,12 +196,14 @@ def inspect(root, folder):
                 path=source_path.resolve()
                 if root.resolve() not in path.parents or any(p.is_symlink() for p in (source_path,*source_path.parents)) or not path.is_file() or digest(path)!=provenance['revision']:
                     issues.append('File nguồn ability thiếu hoặc hash sai.')
-                if step['executor'].get('privilege')!=record['ability'].get('privilege'):issues.append('Privilege khai báo khác nguồn catalog.')
+                if (step['executor'].get('privilege') or None)!=(record['ability'].get('privilege') or None):issues.append('Privilege khai báo khác nguồn catalog.')
                 matches=[ex for ex in record['ability']['executors'] if ex['name']==step['executor']['name'] and ex['platform']==step['executor']['platform']]
                 if len(matches)!=1:issues.append('Executor nguồn thiếu/không duy nhất.')
                 else:executor=matches[0]
                 accepted = [provenance]
-                if executor and (is_inventory_command(executor.get('command')) or is_reviewed_inventory(record, executor) or is_reviewed_fixed(record, executor)):
+                if executor:
+                    # Hai dang location (path tho va catalog:// handle) tro cung ban ghi hien hanh;
+                    # so sanh gom revision nen drift revision van bi chan binh thuong.
                     published = catalog_handles({'abilities':[{'record':record}]})
                     accepted.append(published['abilities'][0]['record']['provenance'])
                 if not all(any(source in refs for source in accepted)

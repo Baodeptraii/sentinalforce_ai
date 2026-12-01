@@ -28,7 +28,7 @@ RULES = {
 PARAMETERS = {
     'target_ip': 'ip', 'target.ip': 'ip', 'victim_ip': 'ip', 'remote.host.ip': 'ip',
     'base_url': 'base_url', 'target_url': 'base_url', 'dvwa_url': 'base_url',
-    'port': 'port', 'target_port': 'port', 'remote.host.port': 'listener_port', 'scheme': 'scheme',
+    'port': 'port', 'target_port': 'port', 'remote.host.port': 'listener_port', 'listener_port': 'listener_port', 'scheme': 'scheme',
     'module_path': 'module_path', 'process_name': 'process_name', 'process.name': 'process_name',
     'process_id': 'process_id', 'process.pid': 'process_id', 'service_name': 'service_name',
     'service.name': 'service_name', 'file_path': 'path', 'executable_path': 'path', 'host.file.path': 'path',
@@ -160,6 +160,8 @@ def receiver_urls_in(command):
     if not config:
         return set()
     found = set()
+    if '#{receiver_url}' in (command or ''):
+        found.add('#{receiver_url}')
     for url in re.findall(r'https?://[^\s"\'<>]+', command or ''):
         try:
             u = urlsplit(url)
@@ -303,8 +305,10 @@ def evaluate_requirements(record, executor, envelope, request):
     c = envelope['survey_context']; policy = envelope['policy']; reg = registry(envelope)
     facts = reg['observations']; ids = {f['id']: f for f in facts}; analysis = source_analysis(record, executor)
     receiver_urls = receiver_urls_in(executor.get('command'))
-    receiver_calls = [call for call in analysis['calls'] if call['url_template'] in receiver_urls]
-    web_calls = [call for call in analysis['calls'] if call['url_template'] not in receiver_urls]
+    receiver_calls = [call for call in analysis['calls']
+                      if call['url_template'] and any(call['url_template'].startswith(u) for u in receiver_urls)]
+    web_calls = [call for call in analysis['calls']
+                 if not (call['url_template'] and any(call['url_template'].startswith(u) for u in receiver_urls))]
     requirements, blockers, reasons, support = [], [], [], set()
     bindings, environment, applications, module_bindings = {}, {}, {}, {}
     conflicts = {i for item in c['conflicts'] for i in item['observation_ids']}
@@ -361,6 +365,17 @@ def evaluate_requirements(record, executor, envelope, request):
         scope = None
         requirement('unsupported','source.network_construct','Network construct needs a dedicated normalizer',state='unsupported',
                     detail='Unsupported network source construct; target/surface semantics require manual review')
+    # Download-to-execute from any host other than the pinned target can never
+    # pass the runtime origin gate; exclude such sources at retrieval instead
+    # of surfacing them as dispatchable candidates.
+    if 'remote_dependency' in analysis['effects'] or re.search(
+            r'DownloadString|DownloadData|Start-BitsTransfer|downloadstring', executor.get('command') or '', re.I):
+        receiver_origins = {urlsplit(u).netloc for u in receiver_urls_in(executor.get('command'))}
+        for url in re.findall(r'https?://[^\s"\'<>]+', executor.get('command') or '', re.I):
+            host = urlsplit(url).hostname or ''
+            if host and host not in (c['target_ip'],) and (urlsplit(url).netloc not in receiver_origins):
+                reasons.append('unapproved_external_or_fixed_host')
+                break
     if scope is not None and scope not in policy['planning_scope']: reasons.append(scope+'_command_outside_planning_scope')
     if scope == 'endpoint':
         literal_paths = sorted(set(re.findall(r'''[A-Za-z]:\\[^\s"']+''', executor.get('command') or '')))
@@ -371,7 +386,7 @@ def evaluate_requirements(record, executor, envelope, request):
             blockers.append('Verify filesystem existence/access and cleanup scope for source path '+path)
     app_contexts = []
     for index, call in enumerate(analysis['calls']):
-        if call['url_template'] in receiver_urls:
+        if call['url_template'] and any(call['url_template'].startswith(u) for u in receiver_urls):
             requirement('demo_receiver', call['url_template'],
                         {'method': call['method'], 'parameter_names': call['parameter_names']}, state='unknown',
                         detail='Verify demo receiver availability, bounds and receipt capture at execution time')

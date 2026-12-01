@@ -8,7 +8,7 @@
       platform: windows
       command: |
         $ErrorActionPreference = 'Stop'
-        $ns = 'C:\SOC-Lab\EP02\demo'
+        $ns = '#{lab_dir}'
         if (-not (Test-Path $ns)) { Write-Output 'EP02_CLEANUP_OK already_absent'; exit 0 }
         $before = Get-ChildItem -LiteralPath $ns -File
         Write-Output ("EP02_CLEANUP_LIST files=" + $before.Count)

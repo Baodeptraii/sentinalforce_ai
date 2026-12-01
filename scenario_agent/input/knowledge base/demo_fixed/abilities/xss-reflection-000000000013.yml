@@ -1,0 +1,33 @@
+- id: xss-reflection-000000000013
+  name: DVWA Reflected XSS Payload Reflection Probe
+  description: Sends the harmless script marker to the reflected XSS module and records the HTTP-side reflection; reflection alone is recorded as context, not execution proof.
+  repeatable: false
+  executors:
+  - name: psh
+    platform: windows
+    command: '$ErrorActionPreference = ''Stop''
+
+      $dir = ''#{session_dir}''
+
+      $jar = "$dir\session.txt"
+
+      if (-not (Test-Path $jar)) { Write-Output ''WEB01_XSS_ERROR session_missing''; exit 1 }
+
+      $payload = ''<script>document.title="XSS_EXEC_MARKER";document.documentElement.setAttribute("data-demo","xss-exec");</script>''
+
+      $encoded = [uri]::EscapeDataString($payload)
+
+      $http = (curl.exe -s -b $jar "#{base_url}/vulnerabilities/xss_r/?name=$encoded") -join "`n"
+
+      $reflected = $http.Contains(''XSS_EXEC_MARKER'')
+
+      Write-Output ("WEB01_XSS_REFLECTED http_reflection_recorded=" + $reflected + " (reflection alone is not execution proof)")
+
+      if ($reflected) { exit 0 }
+
+      Write-Output ''WEB01_XSS_REFLECTION_NEGATIVE not_reflected''
+
+      exit 1'
+    timeout: 60
+  technique_id: T1059.007
+  technique_name: JavaScript/JScript

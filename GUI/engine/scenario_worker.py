@@ -49,6 +49,17 @@ def run_planning(source, folder, resume=False, llm=None, mode='hybrid'):
             write_json(folder / 'progress.json', {k: state.get(k) for k in ('phase', 'status', 'events', 'run_id','token_metrics','retry_not_before','budget_reason')})
 
         def node_validate_request(self, state):
+            # Clamp LLM-parsed scope/max_tests to policy constraints
+            request_obj = state.get('request', {})
+            if request_obj.get('scope'):
+                request_obj['scope'] = [s for s in request_obj['scope'] if s in policy['planning_scope']]
+            mt = request_obj.get('max_tests')
+            if mt is not None:
+                if type(mt) is not int or mt < 1:
+                    request_obj['max_tests'] = 1
+                elif mt > policy['max_steps']:
+                    request_obj['max_tests'] = policy['max_steps']
+            state['request'] = request_obj
             super().node_validate_request(state)
             request = state.get('request', {})
             if state.get('next') == 'retrieve':

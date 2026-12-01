@@ -266,15 +266,38 @@ def run_agent(request, agent, config, directory, update, log, client=None, runti
         selected_definitions = runtime.available_definitions() if hasattr(runtime, 'available_definitions') else definitions
         started = time.monotonic()
         record({'event': 'model_request', 'eligible_tools': [d['function']['name'] for d in selected_definitions], 'turn': state['steps'] + 1, 'protocol': protocol_shape(state['messages'])})
-        try:
-            call = client.choose(state['messages'], selected_definitions,
-                                 timeout=max(1, min(options['timeout_seconds'], deadline - time.monotonic())))
-        except LLMError as exc:
-            failure = {'stage': 'model', 'turn': state['steps'] + 1, 'message': str(exc),
-                       'http_status': exc.http_status, 'provider_status': exc.provider_status,'retry_at_epoch':exc.retry_at,'budget_reason':exc.budget_reason,'provider_details':exc.details}
-            log(str(exc)); record({'event': 'llm_error', **failure})
-            update('llm_error', None, 'Model lỗi tại lượt %s: %s' % (failure['turn'], failure['message']))
-            return {'call': None, 'stop_reason': 'llm_error', 'steps': state['steps'] + 1, 'failure': failure}
+        attempts = 0
+        correction = None
+        while True:
+            try:
+                call = client.choose(state['messages'] + ([correction] if correction else []), selected_definitions,
+                                     timeout=max(1, min(options['timeout_seconds'], deadline - time.monotonic())))
+                break
+            except LLMError as exc:
+                # DeepSeek sometimes answers a single-tool turn with a batch of
+                # tool calls (the prompt lists several web probes together). One
+                # corrective retry with an explicit one-tool instruction is
+                # cheaper than aborting the survey; other failures stay terminal.
+                if 'tối đa một tool' not in str(exc) or attempts >= 1:
+                    failure = {'stage': 'model', 'turn': state['steps'] + 1, 'message': str(exc),
+                               'http_status': exc.http_status, 'provider_status': exc.provider_status,'retry_at_epoch':exc.retry_at,'budget_reason':exc.budget_reason,'provider_details':exc.details}
+                    log(str(exc)); record({'event': 'llm_error', **failure})
+                    update('llm_error', None, 'Model lỗi tại lượt %s: %s' % (failure['turn'], failure['message']))
+                    return {'call': None, 'stop_reason': 'llm_error', 'steps': state['steps'] + 1, 'failure': failure}
+                attempts += 1
+                correction = {'role': 'user', 'content': 'Bạn vừa chọn nhiều tool trong một lượt. Chỉ chọn ĐÚNG MỘT tool cho lượt này; các tool còn lại sẽ được chọn ở lượt kế tiếp.'}
+                log('Model trả nhiều tool trong một lượt — yêu cầu chọn lại: ' + str(exc))
+                record({'event': 'llm_retry', 'turn': state['steps'] + 1, 'attempt': attempts})
+        record({'event': 'model_response', 'turn': state['steps'] + 1, 'latency_seconds': round(time.monotonic() - started, 3), 'usage': getattr(client, 'last_usage', None)})
+        if call is None:
+            record({'event': 'stop', 'reason': 'model_returned_no_tool'})
+            return {'call': None, 'stop_reason': 'model_returned_no_tool', 'steps': state['steps'] + 1}
+        # Save only bounded tool requests, never model prose/hidden reasoning or keys.
+        record({'event': 'tool_request', 'call': public_call(call)})
+        update('tool_selected', None, 'Model chọn tool: ' + call['function']['name'])
+        if correction:
+            return {'call': call, 'steps': state['steps'] + 1, 'messages': state['messages'] + [correction]}
+        return {'call': call, 'steps': state['steps'] + 1}
         record({'event': 'model_response', 'turn': state['steps'] + 1, 'latency_seconds': round(time.monotonic() - started, 3), 'usage': getattr(client, 'last_usage', None)})
         if call is None:
             record({'event': 'stop', 'reason': 'model_returned_no_tool'})

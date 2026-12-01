@@ -8,7 +8,10 @@
     stopped:'Đã dừng gửi lệnh mới',recovery_required:'Cần đối soát và phục hồi'};
   let selected = null, value = null, timer = null, busy = false, generation = 0, failures = 0;
   let expiredByServer = false;
+  const lastExecState = new Map();
   const node = (tag,text) => { const n=document.createElement(tag); if(text!==undefined)n.textContent=text; return n; };
+  const toast = (msg, kind = 'info') => { if (window.SOCToast) window.SOCToast(msg, kind); };
+  const unref = tid => { if (tid && typeof tid.unref === 'function') tid.unref(); return tid; };
   async function api(path,body) {
     const options = {};
     if (body !== undefined) {
@@ -41,22 +44,56 @@
   }
   function render(record) {
     expiredByServer=false;
+    const prevState = lastExecState.get(record.id);
+    lastExecState.set(record.id, record.state);
+    if (prevState && activeStates.includes(prevState) && !activeStates.includes(record.state)) {
+      toast('Thực thi: ' + (labels[record.state] || record.state), record.state === 'completed' ? 'good' : record.state === 'stopped' ? 'warn' : 'bad');
+    }
     value=record;el('scenario-execution').hidden=false;
     el('execution-status').textContent=labels[record.state] || record.state;
-    el('execution-identity').textContent='Mục tiêu: '+record.target.host+' · '+record.target.ip+' · paw '+(record.target.paw || 'chưa xác định')+' · execution '+record.id;
-    el('execution-operation').textContent=record.operation_id ? 'Operation: '+record.operation_id : 'Chưa tạo operation';
+    const stepsList = record.steps || [];
+    const totalSteps = stepsList.length;
+    const doneSteps = stepsList.filter(s => !['pending','queued','running'].includes(s.state)).length;
+    if (totalSteps > 0 && (activeStates.includes(record.state) || ['completed','failed','stopped'].includes(record.state))) {
+      const pct = Math.round((doneSteps / totalSteps) * 100);
+      el('execution-progress-line').hidden = false;
+      if (activeStates.includes(record.state) && doneSteps === 0 && ['confirmed','registering','creating_operation'].includes(record.state)) {
+        el('execution-progress-fill').className = 'activity-indicator running';
+        el('execution-progress-fill').style.width = '';
+        el('execution-progress-number').textContent = labels[record.state] || 'Đang chuẩn bị';
+      } else {
+        el('execution-progress-fill').className = 'activity-indicator determinate';
+        el('execution-progress-fill').style.width = pct + '%';
+        el('execution-progress-number').textContent = doneSteps + '/' + totalSteps + ' bước (' + pct + '%)';
+      }
+    } else if (activeStates.includes(record.state)) {
+      el('execution-progress-line').hidden = false;
+      el('execution-progress-fill').className = 'activity-indicator running';
+      el('execution-progress-fill').style.width = '';
+      el('execution-progress-number').textContent = labels[record.state] || 'Đang chạy';
+    } else {
+      el('execution-progress-line').hidden = true;
+      el('execution-progress-fill').className = 'activity-indicator';
+      el('execution-progress-fill').style.width = '';
+    }
+    el('execution-identity').textContent='Mục tiêu: '+record.target.host+' · '+record.target.ip;
+    el('execution-operation').textContent=record.operation_id ? 'Đã tạo phiên thực thi CALDERA' : 'Chưa tạo phiên thực thi';
     el('execution-caldera-link').hidden=!record.operation_url;
     if(record.operation_url && /^https?:\/\//.test(record.operation_url))el('execution-caldera-link').href=record.operation_url;
     const check=record.preflight;
-    el('execution-context').textContent='Phạm vi: '+(check?.scope || []).join(', ')+' · Survey: '+(check?.survey?.survey_run_id || 'chưa có')+' · Khảo sát lúc: '+(check?.survey?.finished_at || 'chưa xác minh')+' · Plan SHA-256: '+record.plan_sha256;
+    el('execution-context').textContent='Phạm vi: '+(check?.scope || []).join(', ')+' · Paw: '+(record.target.paw || 'chưa xác định')+' · Execution: '+record.id+(record.operation_id?' · Operation: '+record.operation_id:'')+' · Survey: '+(check?.survey?.survey_run_id || 'chưa có')+' · Khảo sát lúc: '+(check?.survey?.finished_at || 'chưa xác minh')+' · Plan SHA-256: '+record.plan_sha256;
     el('execution-blockers').textContent=[...(check?.blockers || []),record.error,...(check?.warnings || [])].filter(Boolean).join('\n');
-    el('execution-detection').textContent='Lệnh: '+record.command_status+' · Bằng chứng hành vi: '+record.behavior_evidence+' · Detection: '+record.detection;
+    const cmdMap={completed:'Hoàn tất',success:'Hoàn tất',failed:'Thất bại',error:'Lỗi',running:'Đang chạy',not_run:'Chưa chạy',unknown:'Chưa xác minh'};
+    const behMap={endpoint_reported:'Endpoint báo cáo',corroborated:'Đã đối chứng',not_evaluated:'Chưa kiểm chứng',unknown:'Chưa kiểm chứng'};
+    const detMap={detected:'Đã thấy phát hiện đúng hành vi',no_detection_observed:'Chưa thấy phát hiện đúng hành vi',not_evaluable:'Chưa đủ dữ liệu để kết luận',matched_alert:'Có cảnh báo gắn với phiên',unknown:'Chưa đánh giá'};
+    el('execution-detection').textContent='Lệnh: '+(cmdMap[record.command_status]||record.command_status)+' · Hành vi: '+(behMap[record.behavior_evidence]||record.behavior_evidence)+' · Đánh giá SOC: '+(detMap[record.detection]||record.detection);
     el('execution-step-list').replaceChildren();
+    const stepStateMap={completed:'Hoàn tất',failed:'Thất bại',error:'Lỗi',running:'Đang chạy',pending:'Đang chờ',queued:'Đang chờ',not_run:'Chưa chạy'};
     for(const step of record.steps || []) {
-      const item=node('li',step.index+'. '+step.name+' — '+step.state+(step.exit_code!==undefined?' · exit '+step.exit_code:''));
+      const item=node('li',step.index+'. '+step.name+' — '+(stepStateMap[step.state]||step.state)+(step.exit_code!==undefined?' · mã thoát '+step.exit_code:''));
       const preview=check?.steps?.find(s=>s.index===step.index);
       const validation=record.validation?.steps?.find(s=>s.index===step.index);
-      if(validation)item.append(node('p', 'Validate: '+({ready:'Sẵn sàng',needs_information:'Cần bổ sung',unsupported:'Không hỗ trợ'}[validation.status] || validation.status)),node('p',validation.next_action));
+      if(validation)item.append(node('p', 'Kiểm tra: '+({ready:'Sẵn sàng',needs_information:'Cần bổ sung',unsupported:'Chưa hỗ trợ'}[validation.status] || validation.status)),node('p',validation.next_action));
       const detail=node('details');detail.append(node('summary','Nguồn lệnh, tác động và điều kiện'));
       if(preview) {
         if (preview.runner_evidence) {
@@ -85,10 +122,10 @@
   }
   function schedule() {
     clearTimeout(timer);
-    if(value && activeStates.includes(value.state) && value.state!=='recovery_required')timer=setTimeout(poll,2000);
+    if(value && activeStates.includes(value.state) && value.state!=='recovery_required')timer=unref(setTimeout(poll,2000));
     if (value?.state === 'ready') {
       const remaining = previewExpiresAt() - Date.now();
-      if (remaining > 0) timer = setTimeout(controls, remaining);
+      if (remaining > 0) timer = unref(setTimeout(controls, remaining));
     }
   }
   async function poll() {
@@ -101,7 +138,7 @@
     } catch(error) {
       if(version!==generation)return;
       el('execution-message').textContent=error.message;
-      if(++failures<5)timer=setTimeout(poll,Math.min(15000,failures*3000));
+      if(++failures<5)timer=unref(setTimeout(poll,Math.min(15000,failures*3000)));
     }
   }
   async function open(id, startOnClick = false) {
@@ -109,18 +146,23 @@
     const version=++generation;clearTimeout(timer);busy=true;value=null;controls();
     el('execution-step-list').replaceChildren();el('execution-blockers').textContent='';el('execution-operation').textContent='';el('execution-identity').textContent='';
     el('scenario-execution').hidden=false;el('execution-status').textContent='Đang kiểm tra điều kiện, chưa gửi lệnh';
+    el('execution-progress-line').hidden=false;el('execution-progress-fill').className='activity-indicator running';el('execution-progress-fill').style.width='';el('execution-progress-number').textContent='Đang preflight…';
     el('execution-message').textContent='';el('execution-ack').checked=false;el('execution-target-confirm').value='';
     try {
       const record=await api('/api/scenarios/'+id+'/execute',startOnClick ? {start_on_click:true} : {});
       if(version!==generation)return;
-      selected=id;render(record);schedule();
-    } catch(error){if(version===generation)el('execution-message').textContent=error.message;}
+      selected=id;
+      toast(record.state==='ready'?'Đã tạo bản xem trước thực thi.':record.state==='blocked'?'Chưa đủ điều kiện thực thi.':'Đã cập nhật trạng thái thực thi.',record.state==='ready'?'good':record.state==='blocked'?'warn':'info');
+      render(record);schedule();
+    } catch(error){if(version===generation){el('execution-message').textContent=error.message;el('execution-progress-line').hidden=true;toast(error.message,'bad');}}
     finally{busy=false;controls();}
   }
   async function action(name) {
     if(!value || busy)return;
     controls();
     if(name==='confirm' && el('execution-confirm').disabled)return;
+    const btn=el('execution-'+name), prevText=btn?.textContent;
+    if(btn)btn.textContent='Đang xử lý…';
     busy=true;controls();const version=generation;
     let reportTab=null;
     try { if(name==='confirm' && typeof window.open==='function')reportTab=window.open('about:blank','_blank'); } catch(_) { /* The persistent report link remains available. */ }
@@ -130,15 +172,17 @@
       const record=await api('/api/executions/'+value.id+'/'+name,body);
       if(reportTab)reportTab.location.replace('/report.html?execution='+record.id);
       if(version!==generation)return;
+      toast(name==='confirm'?'Đã xác nhận thực thi trên CALDERA.':name==='stop'?'Đã gửi yêu cầu dừng operation.':'Đã gửi yêu cầu đối soát.',name==='stop'?'warn':'info');
       render(record);schedule();
     } catch(error){
       if(reportTab)reportTab.close();
       if(version===generation) {
         if (name === 'confirm' && error.message.startsWith('Preview hết hạn')) expiredByServer = true;
         el('execution-message').textContent=error.message;
+        toast(error.message,'bad');
       }
     }
-    finally{busy=false;controls();}
+    finally{busy=false;if(btn&&prevText)btn.textContent=prevText;controls();}
   }
   async function select(job) {
     if(selected===job.id)return;
@@ -156,19 +200,27 @@
       const report=await api('/api/executions/'+id+'/telemetry');
       if(!value || value.id!==id || version!==telemetryVersion)return;
       const c=report.collection || {}, counts=report.counts || {};
-      el('telemetry-summary').textContent='Thu thập: '+c.status+' · Hành vi: '+report.behavior_status+' · Telemetry: '+report.telemetry_status+' · Detection: '+report.detection_status;
-      el('telemetry-coverage').textContent='Chế độ: '+(c.mode || 'unknown')+' · Events: '+(counts.events || 0)+' · Tương quan: '+(counts.correlated || 0)+' · '+(c.error ? c.error.code+' — kiểm tra cấu hình/quyền đọc; không cần chạy lại operation.' : (c.ingest_pending ? 'Đang chờ ingest; có thể làm mới sau '+c.window?.ingest_deadline : ''))+' '+(c.last_connector_validation?' API/indexer kiểm tra gần nhất: '+c.last_connector_validation.api_status+'/'+c.last_connector_validation.indexer_status+'. ':'')+(report.limitations || []).join(' ');
+      const colLabels={queued:'Đang chuẩn bị',collecting:'Đang thu thập',watching_execution:'Đang theo dõi thực thi',waiting_ingest:'Chờ đồng bộ log',complete:'Đã thu thập',degraded:'Thu thập chưa đầy đủ',not_collected:'Chưa thu thập'};
+      const behLabels={corroborated:'Đã đối chứng',endpoint_reported:'Endpoint báo cáo',unknown:'Chưa kiểm chứng'};
+      const telLabels={partial:'Có dữ liệu một phần',complete:'Đầy đủ',unavailable:'Không đọc được',unknown:'Chưa xác minh'};
+      const detLabels={detected:'Đã thấy phát hiện đúng hành vi',no_detection_observed:'Chưa thấy phát hiện đúng hành vi',not_evaluable:'Chưa đủ dữ liệu để kết luận',matched_alert:'Có cảnh báo gắn với phiên',unknown:'Chưa đánh giá'};
+      const modeLabels={alerts_only:'Chỉ có cảnh báo, chưa có log chi tiết',alerts_and_archives:'Có cảnh báo và log chi tiết'};
+      const qualityLabels={exact_within_query:'Đầy đủ trong cửa sổ truy vấn',lower_bound:'Giới hạn dưới',unavailable:'Chưa khả dụng'};
+      el('telemetry-summary').textContent='Thu thập: '+(colLabels[c.status]||c.status)+' · Hành vi: '+(behLabels[report.behavior_status]||report.behavior_status)+' · Telemetry: '+(telLabels[report.telemetry_status]||report.telemetry_status)+' · Đánh giá SOC: '+(detLabels[report.detection_status]||report.detection_status);
+      el('telemetry-coverage').textContent='Nguồn dữ liệu: '+(modeLabels[c.mode]||'Chưa xác minh')+' · Log ghi nhận: '+(counts.events || 0)+' · Cảnh báo gắn với phiên: '+(counts.correlated || 0)+' · '+(c.error ? c.error.code+' — kiểm tra cấu hình/quyền đọc; không cần chạy lại.' : (c.ingest_pending ? 'Đang chờ đồng bộ log; có thể làm mới sau '+c.window?.ingest_deadline : ''));
       const comp=report.expected_reality, c2=report.counts_v2;
-      if(c2)el('telemetry-coverage').textContent='Chế độ: '+(c.mode || 'unknown')+' · Raw events: '+(c2.raw_event_count ?? 'unavailable')+' · Alert ứng viên: '+(c2.candidate_alert_documents ?? 'unavailable')+' · Alert tương quan: '+(c2.correlated_alert_documents ?? 'unavailable')+' · '+c2.count_quality+' · '+(report.limitations || []).join(' ');
+      if(c2)el('telemetry-coverage').textContent='Nguồn dữ liệu: '+(modeLabels[c.mode]||'Chưa xác minh')+' · Log chi tiết: '+(c2.raw_event_count ?? 'chưa có')+' · Cảnh báo cùng máy và thời điểm: '+(c2.candidate_alert_documents ?? 'chưa có')+' · Cảnh báo gắn với phiên: '+(c2.correlated_alert_documents ?? 'chưa có')+' · '+(qualityLabels[c2.count_quality]||c2.count_quality);
       if(el('telemetry-metrics') && comp) {
         const rate=r=>r.denominator ? r.numerator+'/'+r.denominator+' ('+r.percent.toFixed(1)+'%)' : 'N/A (0/0)';
-        el('telemetry-metrics').textContent='Lệnh hoàn tất: '+rate(comp.execution_completion)+' · Telemetry: '+rate(comp.telemetry_coverage)+' · Chưa đánh giá: '+comp.telemetry_coverage.not_evaluated+' · Alert theo execution: '+rate(comp.alert_coverage)+' · Không phải detection efficacy.';
+        el('telemetry-metrics').textContent='Thao tác hoàn tất: '+rate(comp.execution_completion)+' · Có log phù hợp: '+rate(comp.telemetry_coverage)+' · Chưa đủ dữ liệu: '+comp.telemetry_coverage.not_evaluated+' · Có quy tắc cảnh báo: '+rate(comp.alert_coverage);
         const table=node('table'), header=node('tr');
-        for(const title of ['Bước','Lệnh','Kỳ vọng telemetry','Reality','Alert tương quan','Hành vi'])header.append(node('th',title));
+        for(const title of ['Bước','Lệnh','Kỳ vọng log','Quan sát thực tế','Cảnh báo liên quan','Hành vi'])header.append(node('th',title));
         table.append(header);
+        const stepCmd={completed:'Hoàn tất',failed:'Thất bại',error:'Lỗi',not_run:'Chưa chạy',running:'Đang chạy'};
+        const stepBeh={endpoint_reported:'Endpoint báo cáo',corroborated:'Đã đối chứng',unknown:'Chưa kiểm chứng',not_verified:'Chưa kiểm chứng'};
         for(const row of comp.steps) {
           const tr=node('tr');
-          for(const v of [row.index,row.command_status,row.expected.telemetry.criterion || 'not_defined',row.telemetry_matched?'Có bằng chứng':row.reason,row.correlated_alert_count ?? 'chưa xác minh',row.behavior_status])tr.append(node('td',String(v)));
+          for(const v of [row.index,stepCmd[row.command_status]||row.command_status,row.expected.telemetry.criterion==='at_least_one_correlated_process_launch'?'Khởi chạy tiến trình':(row.expected.telemetry.criterion || 'Chưa định nghĩa'),row.telemetry_matched?'Có bằng chứng':'Chưa đủ điều kiện',row.correlated_alert_count ?? 'Chưa xác minh',stepBeh[row.behavior_status]||'Chưa kiểm chứng'])tr.append(node('td',String(v)));
           table.append(tr);
         }
         el('telemetry-step-comparison').replaceChildren(table);
@@ -176,19 +228,21 @@
       }
       el('telemetry-json').href='/api/executions/'+id+'/telemetry/report.json';
       el('telemetry-markdown').href='/api/executions/'+id+'/telemetry/report.md';
-      if(['queued','collecting','watching_execution','waiting_ingest'].includes(c.status)){clearTimeout(telemetryTimer);telemetryTimer=setTimeout(()=>loadTelemetry(id),5000);}
+      if(['queued','collecting','watching_execution','waiting_ingest'].includes(c.status)){clearTimeout(telemetryTimer);telemetryTimer=unref(setTimeout(()=>loadTelemetry(id),5000));}
     } catch(error){if(value?.id===id)el('telemetry-summary').textContent=error.message;}
   }
   el('telemetry-refresh').onclick=async()=>{
     if(!value || telemetryLoading)return;
-    const id=value.id;telemetryLoading=true;el('telemetry-refresh').disabled=true;
-    try{const result=await api('/api/executions/'+id+'/telemetry/refresh',{});el('telemetry-summary').textContent=result.status==='waiting_execution_end'?'Chờ execution kết thúc; không chạy lại operation.':'Đã xếp lịch thu thập; không chạy lại operation.';clearTimeout(telemetryTimer);telemetryTimer=setTimeout(()=>loadTelemetry(id),2000);}
-    catch(error){el('telemetry-summary').textContent=error.message;}
-    finally{telemetryLoading=false;el('telemetry-refresh').disabled=false;}
+    const id=value.id, btn=el('telemetry-refresh'), prevText=btn.textContent;
+    telemetryLoading=true;btn.disabled=true;btn.textContent='Đang gửi yêu cầu…';
+    try{const result=await api('/api/executions/'+id+'/telemetry/refresh',{});const msg=result.status==='waiting_execution_end'?'Chờ execution kết thúc; không chạy lại operation.':'Đã xếp lịch thu thập; không chạy lại operation.';el('telemetry-summary').textContent=msg;toast(msg,'info');clearTimeout(telemetryTimer);telemetryTimer=unref(setTimeout(()=>loadTelemetry(id),2000));}
+    catch(error){el('telemetry-summary').textContent=error.message;toast(error.message,'bad');}
+    finally{telemetryLoading=false;btn.disabled=false;btn.textContent=prevText||'Làm mới telemetry';}
   };
   el('execution-target-confirm').oninput=controls;el('execution-ack').onchange=controls;
   el('execution-refresh-preview').onclick=()=>{if(value?.scenario_job_id) return open(value.scenario_job_id);};
   for(const name of ['confirm','stop','reconcile'])el('execution-'+name).onclick=()=>action(name);
-  api('/api/telemetry/diagnostic').then(d=>{if(d.http_status===200)el('wazuh-connectivity-status').textContent='Wazuh indexer: đã xác thực · '+d.mode+' · '+d.sample_count+' alert mẫu lúc '+d.checked_at+' · API health: '+d.api_health+' · Identity execution chưa xác minh. Đây là kiểm tra ingest, không phải báo cáo execution.';}).catch(()=>{});
+  window.addEventListener('pagehide',()=>{clearTimeout(timer);timer=null;clearTimeout(telemetryTimer);telemetryTimer=null;});
+  api('/api/telemetry/diagnostic').then(d=>{if(d.http_status===200)el('wazuh-connectivity-status').textContent='Lần kiểm tra kết nối Wazuh gần nhất: '+new Date(d.checked_at).toLocaleString('vi-VN')+' · Chế độ '+({alerts_only:'chỉ có cảnh báo, chưa có log chi tiết',alerts_and_archives:'cảnh báo và log chi tiết'}[d.mode]||d.mode)+' · Đây là snapshot kiểm tra kết nối, không phải kết quả phiên đang xem.';}).catch(()=>{});
   window.ScenarioExecutionUI={open,select};
 })();

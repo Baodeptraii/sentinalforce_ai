@@ -163,6 +163,8 @@ def expand_source_references(draft, mapping):
     result=copy.deepcopy(draft)
     locations=[result['metadata']['selection']]+result['metadata']['steps']
     for location in locations:
+        if 'sources' not in location:
+            raise ValueError('Model draft omitted sources for ' + ('selection' if location is result['metadata'].get('selection') else 'step ' + str(location.get('step_index'))))
         references=location['sources']
         if not isinstance(references,list) or any(not isinstance(ref,str) or ref not in mapping for ref in references):
             raise ValueError('Model emitted an unknown source reference')

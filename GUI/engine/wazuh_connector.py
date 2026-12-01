@@ -83,6 +83,8 @@ class Connector:
         allowed = (service=='api' and path in ('/security/user/authenticate?raw=true','/agents?limit=500&select=id,name,ip,status,lastKeepAlive')) or (service=='indexer' and (
             path in ('/','/_cat/indices/wazuh-archives-*?format=json&h=index','/_search/scroll') or
             path in ('/wazuh-alerts-*/_search?scroll=1m','/wazuh-archives-*/_search?scroll=1m')))
+        if service == 'api' and re.fullmatch(r'/rules\?offset=\d{1,5}&limit=500&sort=id', path) and body is None:
+            allowed = True
         if not allowed:raise ConnectorError('read_endpoint_refused')
         if time.monotonic()>self.deadline:raise ConnectorError('collection_deadline')
         self.query_count=getattr(self,'query_count',0)+1
@@ -141,7 +143,7 @@ class Connector:
             *([{'term':{'agent.id':identity['id']}}] if identity.get('id') else []),{'term':{'agent.ip':identity['ip']}},
             {'range':{'timestamp':{'gte':window['start'],'lte':window['end']}}}]}},
             '_source':['timestamp','@timestamp','agent','rule.id','rule.level','rule.description','rule.mitre.id','data.soc',
-                       'data.win.system.eventID','data.win.system.channel','data.win.system.systemTime','data.win.system.eventRecordID','data.win.system.computer',
+                       'data.win.system.processID','data.win.system.eventID','data.win.system.channel','data.win.system.systemTime','data.win.system.eventRecordID','data.win.system.computer',
                        'data.win.eventdata.processId','data.win.eventdata.newProcessId','data.win.eventdata.parentProcessId','data.win.eventdata.processGuid',
                        'data.win.eventdata.parentProcessGuid','data.soc_web','location','decoder.name']}
         for index in indices:

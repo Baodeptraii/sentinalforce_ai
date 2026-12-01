@@ -1,8 +1,8 @@
-> Cập nhật 24/11/2026: tài liệu này ghi kết quả kiểm tra lịch sử. Các log, backup và artifact triển khai ngoài package không được phát hành cùng source. Kết quả mới phải chạy lại theo lệnh bên dưới. Điểm khởi động: `GUI/start.sh`.
+> Cập nhật 11/11/2026: kết quả hợp nhất/AI hiện hành nằm trong `MERGE_AND_AI_FIX.md` và `../verification/merge_ai_validation.json` (50 test đạt, 3 test socket bỏ qua). Các mục cũ bên dưới là lịch sử kiểm tra. API Gemini thật nhiều lượt, restart desktop và browser laptop vẫn chưa xác minh do giới hạn sandbox. Điểm khởi động chính duy nhất: `~/DATN/GUI/start.sh`.
 
 # Kết quả kiểm tra — 07/11/2026
 
-Bản được kiểm tra: `GUI`, dùng hợp đồng tại `final_template`. Bản gốc `GUI` chưa thay đổi vì nằm ngoài vùng được phép ghi.
+Bản được kiểm tra: `/home/bao/DATN/GUI`, dùng hợp đồng tại `/home/bao/DATN/final_template`. Bản gốc `/home/bao/GUI` chưa thay đổi vì nằm ngoài vùng được phép ghi.
 
 ## Kết quả hiện tại
 
@@ -16,7 +16,7 @@ Bản được kiểm tra: `GUI`, dùng hợp đồng tại `final_template`. B�
 - 11 file Python parse được bằng Python 3.8.10; CLI app và runner trả help thành công.
 - 19 file artifact lịch sử trong bản GUI đã sửa giống từng byte với bản gốc.
 
-Log kiểm tra giao diện, báo cáo migration và artifact lịch sử không nằm trong package staging; cần cung cấp từ deployment workspace nếu cần audit.
+Log kiểm tra giao diện Scenario Agent: `../verification/scenario_ui_validation.json`. Log đợt sửa khảo sát trước đó: `../verification/gui_validation.json`. Báo cáo migration: `../verification/input_migration.json`.
 
 ## Giới hạn
 
@@ -28,19 +28,14 @@ Cài `jsonschema` qua pip gặp lỗi DNS; bộ kiểm tra mặc định dùng v
 
 ## Chạy lại
 
-Từ Windows dùng `python`; trên Unix có thể thay bằng `python3` nếu `python` không tồn tại.
-
 ```bash
-cd project-root
-cd GUI
-python -B -m unittest discover -s tests -v
-cd ..
-python -B final_template/validate_all_templates.py --project
+cd /home/bao/DATN
+python3 -B -m unittest discover -s GUI/tests -v
+python3 -B final_template/validate_all_templates.py --project
 node --check GUI/static/app.js
 node --check GUI/static/scenario.js
 node GUI/tests/scenario-ui.test.cjs
-# Unix: GUI/start.sh
-# Windows PowerShell: python GUI/app.py --port 8765
+~/DATN/GUI/start.sh
 ```
 
 Mở `http://127.0.0.1:8765`. Chạy app để xem giao diện không tự tạo operation; chỉ bấm bắt đầu khảo sát khi muốn thực thi trên endpoint được phép.
@@ -52,4 +47,4 @@ Mở `http://127.0.0.1:8765`. Chạy app để xem giao diện không tự tạo
 - 17 test Python: 15 đạt, 2 HTTP integration bị bỏ qua do sandbox cấm socket. Các route mới chỉ phục vụ ba static asset flow; không gọi survey/backend thực thi.
 - Tổng 27 test đạt, 2 test bỏ qua. Kiểm tra cú pháp các script đạt.
 - Thử mở preview server cục bộ cổng 8766 bị `PermissionError` khi tạo socket. Chưa chụp ảnh/xác minh bố cục bằng trình duyệt thực.
-- Log kiểm tra flow không nằm trong package staging. Không chạy lab hoặc thay đổi dữ liệu kịch bản.
+- Log kiểm tra: `../verification/flow_ui_validation.json`. Không chạy lab hoặc thay đổi dữ liệu kịch bản.

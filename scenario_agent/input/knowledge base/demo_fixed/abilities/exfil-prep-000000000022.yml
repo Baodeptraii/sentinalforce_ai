@@ -1,0 +1,29 @@
+- id: exfil-prep-000000000022
+  name: Prepare Synthetic Exfil Payload with Size Bound and SHA256
+  description: Creates the small synthetic text payload inside the exfil demo directory, enforces the 64KB size bound and records its SHA256.
+  repeatable: false
+  executors:
+  - name: psh
+    platform: windows
+    command: '$ErrorActionPreference = ''Stop''
+
+      $dir = ''#{exfil_dir}''
+
+      New-Item -ItemType Directory -Force -Path $dir | Out-Null
+
+      $payload = (1..32 | ForEach-Object { ''DEMO-EXFIL-PAYLOAD line '' + $_.ToString(''00'') + '' - synthetic training data, no personal data'' }) -join "`r`n"
+
+      Set-Content -LiteralPath "$dir\payload_demo.txt" -Value $payload -Encoding ASCII
+
+      $bytes = [System.IO.File]::ReadAllBytes("$dir\payload_demo.txt")
+
+      if ($bytes.Length -gt 64KB) { Write-Output ''EP03_EXFIL_ERROR over_size_bound''; exit 1 }
+
+      $sha = (Get-FileHash -Algorithm SHA256 "$dir\payload_demo.txt").Hash
+
+      Write-Output ("EP03_FILE_READY sha=" + $sha + " bytes=" + $bytes.Length)
+
+      exit 0'
+    timeout: 60
+  technique_id: T1041
+  technique_name: Exfiltration Over C2 Channel

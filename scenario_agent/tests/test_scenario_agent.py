@@ -114,7 +114,7 @@ class AgentTests(unittest.TestCase):
                 llm.generate('test', {}, {'type':'object'})
         self.assertEqual(caught.exception.code,400)
         self.assertIn('INVALID_ARGUMENT',str(caught.exception))
-        self.assertIn('Schema rejected',str(caught.exception))
+        self.assertIn('Provider rejected response schema',str(caught.exception))
         self.assertNotIn(key,str(caught.exception))
 
     def test_api_error_detail_survives_checkpoint(self):

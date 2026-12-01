@@ -58,3 +58,9 @@ scenario_library/
 
 # Upstream raw corpus is archived separately; Windows cannot read some entries.
 /scenario_agent/input/knowledge base/raw/
+
+# Local scenario packages and provider key files
+scenario_packages/
+*api_key*.txt
+config.json.*
+llm_budget.json

@@ -53,6 +53,12 @@ class Config:
         if not 0 <= self.gemini_retry_delay <= 60:
             raise ValueError('GEMINI_RETRY_DELAY_SECONDS must be between 0 and 60')
         self.gemini_progress = os.getenv('GEMINI_PROGRESS', '0').strip().lower() in ('1', 'true', 'yes')
+        self.llm_provider = os.getenv('SCENARIO_LLM_PROVIDER', 'gemini').strip().lower()
+        self.llm_base_url = os.getenv('SCENARIO_LLM_BASE_URL', 'https://api.deepseek.com')
+        self.llm_model = os.getenv('SCENARIO_LLM_MODEL', 'deepseek-chat' if self.llm_provider != 'gemini' else self.model)
+        if self.llm_provider != 'gemini':
+            self.model = self.llm_model
+        self.llm_api_key_file = os.getenv('SCENARIO_LLM_API_KEY_FILE', '')
 
     def contract_hash(self):
         return digest({p.name: sha256(p) for p in (self.root / 'input/schema').glob('*schema*')})

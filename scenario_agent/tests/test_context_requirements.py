@@ -32,7 +32,7 @@ def get_record(identifier):
     with connect(Config().catalog) as db: return ability(db, identifier)
 
 
-def fixture_snapshot(root, ip='192.0.2.77', port=8448, first='/alpha/', second='/beta/'):
+def fixture_snapshot(root, ip='192.0.2.77', port=8448, first='/alpha/', second='/beta/', second_app=True):
     """Synthetic fixture, not claims about lab machines; normal producer creates its bundle."""
     source = root/'synthetic-source'; source.mkdir()
     save(source/'survey_request.json', {'target_ip':ip,'survey_scope':['endpoint','web']})
@@ -48,7 +48,9 @@ def fixture_snapshot(root, ip='192.0.2.77', port=8448, first='/alpha/', second='
         'resources': [{'path':r'C:\uncollected-acl','exists':None}],
         'telemetry_observations':{'process_events':{'kind':'sysmon_event_1','event_id':1,'event_time':stamp},
                                   'web_access_logs':{'kind':'apache_access_entry','event_time':stamp,'location':'shared-access.log'}}}})
-    for i, (path, method, names, level, csrf) in enumerate([(first,'GET',['id','Submit'],'low',False),(second,'POST',['ip','Submit'],'high',True)]):
+    app_rows = [(first,'GET',['id','Submit'],'low',False)]
+    if second_app: app_rows.append((second,'POST',['ip','Submit'],'high',True))
+    for i, (path, method, names, level, csrf) in enumerate(app_rows):
         save(source/f'tool_{i+1:02d}_application.json', {'tool':'fixture_web_metadata','target_ip':ip,'status':'ok','data':{'authentication':{
             'base_url':f'http://{ip}:{port}'+path,'checked_at':stamp,'session_ready':True,'status':'verified','current_security_level':level,
             'modules':[{'path':'action/','http_status':200,'authenticated':True,'forms':[{'method':method,'action_path':'',

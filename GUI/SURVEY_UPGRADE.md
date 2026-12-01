@@ -2,7 +2,7 @@
 
 ## Phạm vi
 
-- Bản chính: `GUI`; dependency dùng chung: `final_template`.
+- Bản chính: `/home/bao/DATN/GUI`; dependency dùng chung: `/home/bao/DATN/final_template`.
 - Hoàn thiện Survey Windows + web/DVWA. Scenario và Flow vẫn là bản xem trước/mô phỏng.
 - Không đổi API key, credential, HTTP-only scope của máy lab hoặc cấu hình Windows/CALDERA.
 - Không yêu cầu ART, Wazuh hoặc Sysmon làm điều kiện cần. Telemetry chưa kiểm chứng vẫn `null`.
@@ -10,7 +10,7 @@
 ## Chạy
 
 ```bash
-cd GUI
+cd ~/DATN/GUI
 ./start.sh
 ```
 
@@ -67,7 +67,7 @@ cd GUI
 ## Kiểm thử
 
 ```bash
-cd GUI
+cd ~/DATN/GUI
 .venv/bin/python tools/verify_offline.py
 ```
 

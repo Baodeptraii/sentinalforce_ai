@@ -98,7 +98,7 @@ class ProcessIntentTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             config=Config();config.runs=Path(folder)
             state=new_state(config,TEXT,ROOT/'input/target_profile.json','keyword')
-            state.update(behavior_analysis=a,retrieval=r,ground_attempts=1,coverage_summary={'required':99,'supported':99})
+            state.update(behavior_analysis=a,retrieval=r,ground_attempts=2,coverage_summary={'required':99,'supported':99})
             llm=Mock();llm.generate.return_value=response
             result=Workflow(config,llm).step('ground_behaviors',state)
             self.assertEqual(result['coverage_summary'],{'required':2,'supported':1})

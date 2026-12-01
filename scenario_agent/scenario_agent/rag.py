@@ -234,7 +234,11 @@ def retrieve(config, request, target, mode='hybrid', limit=8):
             if item['record']['id'] in exact_ids:
                 explicit.update(ability_indices[a['canonical_id']] for a in item['record']['abilities'] if a['canonical_id'] in ability_indices)
         for behavior in behaviors:
-            terms = significant_tokens(behavior['query_en'] + ' ' + ' '.join(behavior['keywords']))
+            # The verbatim user-text quote anchors lexical retrieval to the
+            # literal command words ("quser", "route print") even when the
+            # English rewrite paraphrases them away.
+            terms = significant_tokens(behavior['query_en'] + ' ' + ' '.join(behavior['keywords'])
+                                       + ' ' + str(behavior.get('source_quote') or ''))
             lexical = {}
             for i, doc in docs.items():
                 length = sum(doc.values())

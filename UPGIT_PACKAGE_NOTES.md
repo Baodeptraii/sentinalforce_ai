@@ -1,15 +1,11 @@
-# Package notes
+# Source snapshot - 2026-12-02
 
-Source copied from authorized lab project directories into this local staging directory.
+Synchronized from the deployed GUI, final_template and Scenario runtime. Includes report UI fixes, behavior tracking, scenario reuse workflows and the current demo source definitions.
 
-Excluded by design: host credentials, `.env`, local config, virtual environments, runtime outputs, audit/execution history, backups, reports, generated indexes, SQLite catalog, embeddings, archives, and machine-specific lab evidence.
+This is a source snapshot, not a claim that behavioral detection evaluation is complete. Runtime assessment limitations remain documented in the implementation.
 
-Before GitHub upload:
+Private application backup is retained separately on the workstation and host; it is not published. It includes configuration and run history. This repository excludes provider keys, live config, raw execution/report history, credentials, environments, generated indexes and private scenario packages.
 
-1. Review source paths and scenario data.
-2. Run secret scan on working tree and Git history.
-3. Install dependencies in an external virtual environment.
-4. Run offline tests only.
-5. Inspect `git diff --cached` before commit.
+Source files were checked against the private snapshot SHA-256 manifest. New/changed files were scanned for credential literals and provider/private keys; fixture placeholders were reviewed. No application services were changed for this sync.
 
-Current package is staging-only. No GitHub remote, commit, or push performed.
+Restore application dependencies using the project requirements and example config. Supply private config/secrets separately. A complete VM or Wazuh/Windows backup is not included.

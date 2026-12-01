@@ -1,0 +1,43 @@
+- id: dvwa-login-post-000000000009
+  name: Submit DVWA Login with Lab Account
+  description: Posts the lab account credentials together with the stored CSRF token and verifies the authenticated index page shows the Logout control.
+  repeatable: false
+  executors:
+  - name: psh
+    platform: windows
+    command: '$ErrorActionPreference = ''Stop''
+
+      $dir = ''#{session_dir}''
+
+      $jar = "$dir\session.txt"
+
+      $tokenFile = "$dir\csrf.txt"
+
+      $loginData = ''#{login_file}''
+
+      if (-not (Test-Path $jar)) { Write-Output ''DVWA_SESSION_ERROR session_missing''; exit 1 }
+
+      if (-not (Test-Path $tokenFile)) { Write-Output ''DVWA_SESSION_ERROR csrf_missing''; exit 1 }
+
+      if (-not (Test-Path $loginData)) { Write-Output ''DVWA_SESSION_ERROR login_file_missing''; exit 1 }
+
+      $cred = Get-Content -Raw -LiteralPath $loginData | ConvertFrom-Json
+
+      if (-not $cred.user -or -not $cred.pwd) { Write-Output ''DVWA_SESSION_ERROR login_file_incomplete''; exit 1 }
+
+      $token = (Get-Content -Raw -LiteralPath $tokenFile).Trim()
+
+      curl.exe -s -c $jar -b $jar --data "username=$($cred.user)&password=$($cred.pwd)&Login=Login&user_token=$token" "#{base_url}/login.php" | Out-Null
+
+      $index = curl.exe -s -b $jar -c $jar "#{base_url}/index.php"
+
+      $ihtml = $index -join "`n"
+
+      if ($ihtml -notmatch ''Logout'') { Write-Output ''DVWA_SESSION_ERROR login_unverified''; exit 1 }
+
+      Write-Output ''DVWA_SESSION_OK login_verified''
+
+      exit 0'
+    timeout: 60
+  technique_id: T1078
+  technique_name: Valid Accounts

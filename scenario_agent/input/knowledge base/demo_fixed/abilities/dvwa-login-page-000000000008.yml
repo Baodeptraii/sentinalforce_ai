@@ -1,0 +1,33 @@
+- id: dvwa-login-page-000000000008
+  name: Fetch DVWA Login Page and Solve CSRF Token
+  description: Requests the DVWA login page with a fresh cookie jar and extracts the login CSRF token to the session workspace for the login step.
+  repeatable: false
+  executors:
+  - name: psh
+    platform: windows
+    command: '$ErrorActionPreference = ''Stop''
+
+      $dir = ''#{session_dir}''
+
+      New-Item -ItemType Directory -Force -Path $dir | Out-Null
+
+      $jar = "$dir\session.txt"
+
+      if (Test-Path $jar) { Remove-Item -LiteralPath $jar -Force }
+
+      $page = curl.exe -s -c $jar "#{base_url}/login.php"
+
+      $html = $page -join "`n"
+
+      $token = [regex]::Match($html, ''[a-f0-9]{32}'').Value
+
+      if (-not $token) { Write-Output ''DVWA_LOGINPAGE_ERROR csrf_token_missing''; exit 1 }
+
+      Set-Content -LiteralPath "$dir\csrf.txt" -Value $token -Encoding ASCII
+
+      Write-Output ("DVWA_LOGINPAGE_OK csrf_len=" + $token.Length)
+
+      exit 0'
+    timeout: 60
+  technique_id: T1078
+  technique_name: Valid Accounts

@@ -92,11 +92,19 @@ class BehaviorTests(unittest.TestCase):
             state=new_state(config,self.text,ROOT/'input/target_profile.json','keyword')
             state.update(behavior_analysis=self.analysis,retrieval=self.retrieval)
             result=Workflow(config,llm).step('ground_behaviors',state)
+            # First pass with missing matches schedules one feedback retry...
+            self.assertEqual(result['next'],'ground_behaviors')
+            self.assertEqual(result['ground_attempts'],1)
+            self.assertTrue(result['ground_errors'])
+            self.assertFalse((config.runs/result['run_folder']/'scenario_plan.yml').exists())
+            result=Workflow(config,llm).step('ground_behaviors',result)
+            result=Workflow(config,llm).step('ground_behaviors',result)
+            # ...then stops without plan generation once coverage is still partial.
             self.assertEqual(result['status'],'insufficient_coverage')
             self.assertEqual(result['next'],'END');self.assertEqual(result['plan_attempts'],0)
             self.assertEqual(result['uncovered_behaviors'],['Liệt kê máy in'])
             self.assertFalse((config.runs/result['run_folder']/'scenario_plan.yml').exists())
-            self.assertEqual(llm.generate.call_count,1)
+            self.assertEqual(llm.generate.call_count,3)
 
     def test_unmodeled_requirement_blocks_completion(self):
         bad=copy.deepcopy(self.coverage);bad['unmodeled_requirements']=['additional user task']
@@ -182,7 +190,7 @@ class BehaviorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             config=Config();config.runs=Path(folder)
             s=new_state(config,self.text,ROOT/'input/target_profile.json','keyword')
-            s.update(status='insufficient_coverage',next='END',ground_attempts=2)
+            s.update(status='insufficient_coverage',next='END',ground_attempts=3)
             flow=Workflow(config,Mock());flow.save(s)
             with patch.object(flow,'run',side_effect=lambda value:value):
                 resumed=flow.resume(s['run_id'])

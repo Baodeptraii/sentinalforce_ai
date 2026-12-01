@@ -83,7 +83,12 @@ def corpus(path):
             try:
                 item = ability(db, row[0])
                 a = item['ability']
-                text = ' | '.join(str(a.get(key) or '') for key in ('name', 'description', 'tactic', 'technique_id', 'technique_name'))
+                # Executor command text belongs in the passage: user requests
+                # name literal commands ("route print", "quser") and retrieval
+                # must rank the ability that actually runs them.
+                commands = ' '.join(str(ex.get('command') or ex.get('code') or '')
+                                    for ex in (a.get('executors') or []))
+                text = ' | '.join([str(a.get(key) or '') for key in ('name', 'description', 'tactic', 'technique_id', 'technique_name')] + [commands])
                 passages.append({'key': 'ability:' + item['canonical_id'], 'kind': 'ability', 'id': item['canonical_id'],
                                  'text': text, 'source': item['provenance']})
             except LookupError as e:

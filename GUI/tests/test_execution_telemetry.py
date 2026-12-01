@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import json
 import os
 import tempfile
@@ -20,6 +21,22 @@ class TelemetryTests(unittest.TestCase):
                      'state':'completed','command_status':'completed','steps':[{'index':1,'state':'completed','exit_code':0,'link_id':'link'}]}
         self.settings={'enabled':True,'refresh_cooldown_seconds':0,'max_events':10}
         (self.root/'telemetry_report.json').write_text(json.dumps(self.settings))
+
+    def test_scenario_title_requires_exact_pinned_plan_or_snapshot(self):
+        plan = self.root / 'scenario_outputs' / self.record['scenario_job_id'] / 'scenario_plan.yml'
+        plan.parent.mkdir(parents=True)
+        raw = 'name: Kiểm thử SOC\n'.encode()
+        plan.write_bytes(raw)
+        self.record['plan_sha256'] = hashlib.sha256(raw).hexdigest()
+        self.assertEqual(t.scenario_name(self.record), 'Kiểm thử SOC')
+        plan.write_bytes(b'name: Renamed')
+        self.assertIsNone(t.scenario_name(self.record))
+        plan.unlink()
+        self.assertIsNone(t.scenario_name(self.record))
+        self.record['scenario_name'] = '  Tên đã ghim  '
+        report = t.build_report(self.record, {}, [])
+        self.assertEqual(report['scenario_name'], 'Tên đã ghim')
+        self.assertIn('| Mục tiêu/hành vi | Thực thi được xác minh | Kết quả SOC | Thiếu gì / việc tiếp theo |', t.markdown(report))
 
     def hit(self,**soc):
         return {'_id':'doc1','_index':'wazuh-alerts-4.x-test','_source':{'timestamp':'2026-11-22T10:00:30Z',
@@ -209,5 +226,27 @@ class TelemetryTests(unittest.TestCase):
         self.assertNotIn('ignore all',json.dumps(t.normalize(h,self.record)))
         with self.assertRaises(ValueError):t.directory('../escape')
         report=t.build_report(self.record,{},[]);self.assertIn('unknown',t.markdown(report))
+
+    def test_scenario_name_cache_and_bridge_progress(self):
+        from engine import scenario_bridge as sb
+        plan=self.root/'scenario_outputs'/self.record['scenario_job_id']/'scenario_plan.yml'
+        plan.parent.mkdir(parents=True,exist_ok=True)
+        raw='name: Kế hoạch Cache\n'.encode();plan.write_bytes(raw)
+        rec=dict(self.record,plan_sha256=hashlib.sha256(raw).hexdigest())
+        cache={}
+        with patch.object(t,'pinned_plan',wraps=t.pinned_plan) as pinned:
+            self.assertEqual(t.scenario_name(rec,cache=cache),'Kế hoạch Cache')
+            self.assertEqual(t.scenario_name(dict(rec,id='c'*32),cache=cache),'Kế hoạch Cache')
+            self.assertEqual(pinned.call_count,1)
+        scen_dir=self.root/'scenario_outputs'/('d'*32);(scen_dir/'runs').mkdir(parents=True)
+        (scen_dir/'job.json').write_text(json.dumps({'id':'d'*32,'status':'completed'}),encoding='utf-8')
+        (scen_dir/'result.json').write_text(json.dumps({}),encoding='utf-8')
+        (scen_dir/'progress.json').write_text('["bad"]',encoding='utf-8')
+        with patch.object(sb,'ROOT',self.root),patch.object(sb,'OUTPUTS',self.root/'scenario_outputs'),patch('engine.scenario_execution.history',return_value=[]):
+            out=sb.public('d'*32)
+            self.assertEqual(out['status'],'completed')
+            (scen_dir/'progress.json').write_text(json.dumps({'phase':'done','events':[{'stage':'plan','text':'ok'}]}),encoding='utf-8')
+            out2=sb.public('d'*32)
+            self.assertEqual(out2['phase'],'done');self.assertEqual(len(out2['events']),1)
 
 if __name__=='__main__':unittest.main()

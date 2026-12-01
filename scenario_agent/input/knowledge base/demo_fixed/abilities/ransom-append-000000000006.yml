@@ -1,0 +1,29 @@
+- id: ransom-append-000000000006
+  name: Append Data to Sample File with Hash Comparison
+  description: Appends one synthetic line to a_master.txt and proves the content change by comparing the SHA256 before and after inside the same step.
+  repeatable: false
+  executors:
+  - name: psh
+    platform: windows
+    command: '$ErrorActionPreference = ''Stop''
+
+      $ns = ''#{lab_dir}''
+
+      $target = "$ns\a_master.txt"
+
+      if (-not (Test-Path $target)) { Write-Output ''EP02_APPEND_ERROR file_missing''; exit 1 }
+
+      $before = (Get-FileHash -Algorithm SHA256 -LiteralPath $target).Hash
+
+      Add-Content -LiteralPath $target -Value ''DEMO-APPENDED-LINE''
+
+      $after = (Get-FileHash -Algorithm SHA256 -LiteralPath $target).Hash
+
+      Write-Output ("EP02_APPEND_OK hash_before=" + $before + " hash_after=" + $after + " changed=" + ($before -ne $after))
+
+      if ($before -eq $after) { Write-Output ''EP02_APPEND_VERDICT_NEGATIVE hash_unchanged''; exit 1 }
+
+      exit 0'
+    timeout: 60
+  technique_id: T1565.001
+  technique_name: Stored Data Manipulation

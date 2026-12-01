@@ -1,0 +1,13 @@
+- id: http-beacon-seq5-000000000021
+  name: Single HTTP Beacon Heartbeat (seq 5 of 5)
+  description: Sends one bounded beacon heartbeat (sequence 5 of the five-heartbeat simulation) to the approved internal receiver.
+  repeatable: false
+  executors:
+  - name: psh
+    platform: windows
+    command: "$ErrorActionPreference = 'Stop'\nStart-Sleep -Seconds 3\ntry {\n  $resp = Invoke-WebRequest -UseBasicParsing -Method Post -Uri '#{receiver_url}/beacon' -Body (\"run=ep03&seq=5&at=\" + (Get-Date\
+      \ -Format o)) -ContentType 'application/x-www-form-urlencoded' -TimeoutSec 5\n  Write-Output (\"EP03_BEACON seq=5 status=\" + $resp.StatusCode)\n  if ($resp.StatusCode -eq 200) { exit 0 }\n} catch\
+      \ { Write-Output (\"EP03_BEACON seq=5 error\") }\nexit 1"
+    timeout: 60
+  technique_id: T1071.001
+  technique_name: 'Application Layer Protocol: Web Protocol'

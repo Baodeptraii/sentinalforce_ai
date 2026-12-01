@@ -1,0 +1,27 @@
+- id: lab-files-hash-000000000005
+  name: Create Baseline Sample Files with SHA256
+  description: Writes the two sample text files inside the lab namespace and prints their SHA256 baseline used by the later mutation steps.
+  repeatable: false
+  executors:
+  - name: psh
+    platform: windows
+    command: '$ErrorActionPreference = ''Stop''
+
+      $ns = ''#{lab_dir}''
+
+      if (-not (Test-Path $ns)) { Write-Output ''EP02_SETUP_ERROR namespace_missing''; exit 1 }
+
+      Set-Content -LiteralPath "$ns\a_master.txt" -Value ''DEMO-ORIGINAL-CONTENT-A''
+
+      Set-Content -LiteralPath "$ns\b_master.txt" -Value ''DEMO-ORIGINAL-CONTENT-B''
+
+      $hashes = Get-FileHash -Algorithm SHA256 -Path "$ns\*.txt"
+
+      Write-Output ("EP02_SETUP_OK files=" + $hashes.Count)
+
+      $hashes | ForEach-Object { Write-Output ($_.Hash + ''  '' + $_.Path) }
+
+      exit 0'
+    timeout: 60
+  technique_id: T1083
+  technique_name: File and Directory Discovery

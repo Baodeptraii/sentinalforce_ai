@@ -171,6 +171,14 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
+        source_match = re.fullmatch(r'/api/flow/source/([a-z]+)', path)
+        if source_match:
+            from engine.flow_source import excerpt
+            try: return self.send(excerpt(source_match[1]))
+            except (ValueError, OSError): return self.send({'error': 'Mã nguồn không có trong danh sách cho phép.'}, 404)
+        if path == '/api/rule-inventory':
+            from engine.report_insights import read_inventory
+            return self.send(read_inventory(ROOT))
         if path == '/api/abilities':
             catalog = Path(load_config().get('scenario_root', '/home/soc/build_scenario_agent')) / 'data/catalog.sqlite'
             try:
@@ -201,7 +209,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/telemetry/diagnostic':
             return self.send(read_json(ROOT/'review/wazuh-auth-fix/live-diagnostic.json',{'status':'not_checked'}))
         if path == '/api/executions':
-            return self.send({'items':scenario_execution.history()})
+            name_cache = {}
+            return self.send({'items':[dict(item, scenario_name=execution_telemetry.scenario_name(item, cache=name_cache))
+                for item in scenario_execution.history()]})
         execution = re.fullmatch(r'/api/executions/([a-f0-9]{32})(?:/files/([a-z_-]+\.json))?',path)
         if execution:
             try:
@@ -210,7 +220,8 @@ class Handler(BaseHTTPRequestHandler):
                     artifact=scenario_execution.folder(execution[1])/execution[2]
                     if artifact.is_symlink():raise ValueError('File unavailable.')
                     return self.send(artifact.read_bytes(),content_type='application/json',attachment=execution[2])
-                return self.send(scenario_execution.read(execution[1]))
+                item = scenario_execution.read(execution[1])
+                return self.send(dict(item, scenario_name=execution_telemetry.scenario_name(item)))
             except (ValueError,OSError):return self.send({'error':'Execution/file unavailable'},404)
         if path == '/api/scenario-library':
             try: return self.send(scenario_actions.library())
@@ -267,7 +278,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 body = target.read_bytes()
             return self.send(body, content_type='application/octet-stream', attachment=job['download_name'] if target.name == 'target_profile.json' else target.name)
-        files = {'/report.html':'report.html', '/report.js':'report.js', '/report.css':'report.css', '/console.js': 'console.js', '/console.css': 'console.css', '/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css',
+        files = {'/flow-live.js':'flow-live.js', '/report-insights.js':'report-insights.js', '/refinement.css':'refinement.css', '/shell.css':'shell.css', '/shell.js':'shell.js', '/report.html':'report.html', '/report.js':'report.js', '/report.css':'report.css', '/console.js': 'console.js', '/console.css': 'console.css', '/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css',
                  '/scenario.js': 'scenario.js', '/scenario-execution.js':'scenario-execution.js', '/scenario-core.js': 'scenario-core.js',
                  '/scenario-data.json': 'scenario-data.json', '/flow.js': 'flow.js',
                  '/flow-core.js': 'flow-core.js', '/flow.css': 'flow.css'}
@@ -283,6 +294,9 @@ class Handler(BaseHTTPRequestHandler):
         origin = self.headers.get('Origin')
         if origin and urlsplit(origin).netloc != self.headers.get('Host'):
             return self.send({'error': 'Origin không hợp lệ.'}, 403)
+        # Reject the retired upload before reading the request body.
+        if self.path.partition('?')[0] == '/api/scenarios/import-yaml':
+            return self.send({'error': 'Not found'}, 404)
         try:
             size = int(self.headers.get('Content-Length', 0))
             limit = 512000 if self.path.startswith('/api/scenarios') else 4096
@@ -290,6 +304,9 @@ class Handler(BaseHTTPRequestHandler):
             data = json.loads(self.rfile.read(size))
             if not isinstance(data, dict): raise ValueError('Request phải là JSON object.')
             config = load_config()
+            if self.path == '/api/rule-inventory/refresh':
+                from engine.report_insights import refresh_inventory
+                return self.send(refresh_inventory(ROOT, execution_telemetry.config()))
             refresh=re.fullmatch(r'/api/executions/([a-f0-9]{32})/telemetry/refresh',self.path)
             if refresh:return self.send(execution_telemetry.enqueue(refresh[1]),202)
             execution = re.fullmatch(r'/api/executions/([a-f0-9]{32})/(confirm|stop|reconcile)',self.path)

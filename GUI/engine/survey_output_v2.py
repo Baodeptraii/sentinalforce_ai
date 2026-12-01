@@ -211,7 +211,8 @@ def build(root, run_id, job=None):
             for field, check in data.get('checks', {}).items():
                 # Mixed legacy flags do not prove manager ingestion or detection.
                 samples = check.get('evidence', [])
-                manager_samples = [s for s in samples if s.get('source') in ('alerts/alerts.json', 'archives/archives.json')]
+                manager_samples = [s for s in samples if s.get('source') in ('alerts/alerts.json', 'archives/archives.json') or
+                                   (s.get('source') == 'wazuh_indexer' and s.get('document_id') and s.get('index') and s.get('agent_id') and s.get('timestamp'))]
                 if manager_samples and check.get('status') == 'observed':
                     add('telemetry', field, 'manager_ingestion', manager_samples, file, '/checks/'+field, stamp)
                 elif field == 'wazuh_ingestion':
@@ -221,7 +222,11 @@ def build(root, run_id, job=None):
         def scan(value, pointer=''):
             if isinstance(value, dict):
                 for k, v in value.items():
-                    if 'truncat' in k and v is True: gap(file+'#'+pointer, 'truncated', 'Source explicitly reports truncation.')
+                    if 'truncat' in k and v is True:
+                        if pointer.endswith('/manager') and value.get('status') == 'checked' and value.get('window') and value.get('mode'):
+                            gap(file+'#'+pointer, 'not_checked', 'Bounded Wazuh sample: presence can be confirmed; completeness and absence cannot.')
+                        else:
+                            gap(file+'#'+pointer, 'truncated', 'Source explicitly reports truncation.')
                     scan(v, pointer+'/'+k)
             elif isinstance(value, list):
                 for i, v in enumerate(value): scan(v, pointer+'/'+str(i))
