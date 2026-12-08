@@ -2456,5 +2456,1214 @@
       "61d9206f-c65e-4236-a57a-5532c1c83e1d",
       "300157e5-f4ad-4569-b533-9d1fa0e74d74"
     ]
+  },
+  "caldera_inventory": {
+    "captured_at": "2026-12-06T10:52:01.752147+00:00",
+    "items": [
+      {
+        "id": "4606b5b3-2607-4c01-b75b-a08a617df748",
+        "name": "[001] Basic Later Scen",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "eddc8f03-f930-41e7-95ba-33fb87bfed74",
+        "name": "Advanced Thief",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "01c96671-afd3-47d4-8d31-8c116cc0221a",
+        "name": "Advanced Thief via DropBox",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "fbc41624-1052-490c-b5ec-4fd718e2501d",
+        "name": "Advanced Thief via FTP",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "e89a10d3-004f-4c15-b0eb-d1ba76a4b67f",
+        "name": "Advanced Thief via GitHub Gist",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "09ad625e-6cba-490f-afe3-5417e7edb9c6",
+        "name": "Advanced Thief via GitHub Repo",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "623eb3af-0236-51f2-8166-f438ba952a9a",
+        "name": "Akira Ransomware (Double Extortion) - Atomic Lab Scenario (Enhanced)",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "50855e29-3b4e-4562-aa55-b3d7f93c26b8",
+        "name": "Alice 2.0",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "72c0b333-f6fe-4fa0-a342-4215e8de3947",
+        "name": "Blue Certification 1",
+        "sources": [
+          "training"
+        ]
+      },
+      {
+        "id": "890508db-9646-4a2d-8d1a-4ea25b3ce02a",
+        "name": "Blue Certification 2",
+        "sources": [
+          "training"
+        ]
+      },
+      {
+        "id": "2c99958e-36e0-4fab-bcdf-977926a58cd6",
+        "name": "Blue Certification 3",
+        "sources": [
+          "training"
+        ]
+      },
+      {
+        "id": "2885d0fe-60a7-469b-9e2e-a46b7be2b4df",
+        "name": "Blue Certification 3 Cleanup",
+        "sources": [
+          "training"
+        ]
+      },
+      {
+        "id": "9fbc7164-9175-4fc6-bb20-9669dc121df8",
+        "name": "Blue Certification 4",
+        "sources": [
+          "training"
+        ]
+      },
+      {
+        "id": "08619190-9eb5-4f35-97e1-0dafe04e0203",
+        "name": "Blue Certification 5 - Shell Profile",
+        "sources": [
+          "training"
+        ]
+      },
+      {
+        "id": "173e785c-ef99-50ac-a64c-2b5fbf43b164",
+        "name": "Brute Force - SSH/FTP/RDP Credential Attack Simulation",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "01d77744-2515-401a-a497-d9f7241aac3c",
+        "name": "Check",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "5d3e170e-f1b8-49f9-9ee1-c51605552a08",
+        "name": "Collection",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "ef4d997c-a0d1-4067-9efa-87c58682db71",
+        "name": "Defense Evasion",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "0f4c3c67-845e-49a0-927e-90ed33c044e0",
+        "name": "Discovery",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "44ad056d-89e1-467e-b1c1-b61eb956eae1",
+        "name": "DVWA Low Security Comprehensive Assessment Plan",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "b0ed17cb-5c17-454b-8963-20a6de5aabc4",
+        "name": "DVWA Low Security Comprehensive Assessment Plan",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "D21B9E7F-CFF5-4030-AD28-388085F8A815",
+        "name": "Elastic Hunter",
+        "sources": [
+          "response"
+        ]
+      },
+      {
+        "id": "6ef36ad7-c1c3-529c-bc5f-8529763aafb1",
+        "name": "Ember Bear (UAC-0056) – Destructive Wiper Attack Scenario (Enhanced)",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "d6ea4c1e-7959-4eb1-a292-b6fd2b06c73e",
+        "name": "Enumerator",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "ab4dc808-5218-47ad-8789-8d46058f2621",
+        "name": "Fact Driven Attack",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "74d47728-ad43-4ca3-a62e-d5b9f7bc8471",
+        "name": "First Test",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "f03eb5c3-1cd6-4962-9494-7f27ad26902f",
+        "name": "FTP-IIS-Discovery-Chain",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "7d1794bb-d7ce-4fe8-bae0-6959fa0a0a48",
+        "name": "Gameboard Plugin Placeholder Adversary",
+        "sources": [
+          "gameboard"
+        ]
+      },
+      {
+        "id": "7e422753-ad7a-4401-bc8b-b12a28e69c25",
+        "name": "Incident responder",
+        "sources": [
+          "response"
+        ]
+      },
+      {
+        "id": "c220a8e6-609c-4d5b-9e1c-068ca01c2eec",
+        "name": "Lateral Movement - Certutil",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "1bac97ca-77fc-4c9a-835e-4de1b1b7f639",
+        "name": "Lateral Movement - Esentutl",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "d97411d1-821d-5ec0-a129-f530f4178ce7",
+        "name": "Localhost Network Scanning and Discovery",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "c21e6e0a-902b-40e7-a98f-f9c71885199f",
+        "name": "New adversary",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "886845c3-09a0-5611-b8fb-6d76a3061ca4",
+        "name": "Nmap Active Network Scanning - Real IP + Localhost Lab Scenario",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "0b73bf34-fc5b-48f7-9194-dce993b915b1",
+        "name": "Nosy Neighbor",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "e4324b88-8836-4803-b6b7-09b3c6cd4e94",
+        "name": "Printer Queue",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "f61e3fc0-43d8-4b36-b5d3-710610b92974",
+        "name": "Query Sysmon",
+        "sources": [
+          "response"
+        ]
+      },
+      {
+        "id": "de07f52d-9928-4071-9142-cb1d3bd851e8",
+        "name": "Ransack",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "57463b82-24fb-4d1f-a617-c59869a02d07",
+        "name": "Scenario execution 079ebd331f37489f8906e38faf31df21",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "54776c0c-2bee-455d-bd41-d7d04874dfcd",
+        "name": "Scenario execution 0998e7b3465f4ba0a760de462e919e01",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "1caaf109-057d-41cf-91bd-696f321f10c1",
+        "name": "Scenario execution 0b8b03e0efe441bbac89124286f044ee",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "e958c2d8-5abe-4c89-bf1e-33f7d627bced",
+        "name": "Scenario execution 0cea59a76f3c40cba2d6f5205be826d9",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "e175a99e-67b8-4d2a-a83f-a9cf57369643",
+        "name": "Scenario execution 0f82dfa272a34ecf82ff2c985af23eb9",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "c52f4d81-7fb9-47d4-8e08-eae7c9bde75f",
+        "name": "Scenario execution 11c629c39de145f4b1408ed4809ee5bc",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "2dfd462e-90dc-4968-b645-d61d42ae48cb",
+        "name": "Scenario execution 11e6ac7e0cbc4680be038a71d1b98ee8",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "fba88877-3022-4474-880c-b1b55a655c02",
+        "name": "Scenario execution 154d0df565824192b1ab30100a7daf99",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "5c845da6-4a65-4ecd-b609-96afea9b0e54",
+        "name": "Scenario execution 1e14ed1e54034faa9e66123ee45a6722",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "665123cd-0e4e-4f93-9b78-9f2ffae7ae51",
+        "name": "Scenario execution 1f3782bb4dce4adc93cc3f7c38aa769b",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "b9ee7310-d380-4445-a7fc-6d0f09f76325",
+        "name": "Scenario execution 1f85e45002d6463fa95cbb07769c5f5a",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "a41c8f2e-460f-4f1d-ba64-0922cd4fb428",
+        "name": "Scenario execution 2134be166d1b4ca8af49f591cd423473",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "dc3a129d-02ec-46c5-981e-74f5076b4cf7",
+        "name": "Scenario execution 23a062dd00b94dc18da510002ca9edbf",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "12cb5ff0-9011-4fe4-a9e8-ac498b995b8c",
+        "name": "Scenario execution 2bd891e1b424477592a8d0e034de7380",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "1d9cef4e-4df4-460d-b013-5814f91a1136",
+        "name": "Scenario execution 302ddbbe1f8343328789ee55cf442e2c",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "8c3face1-b553-4bd9-8b49-e55b756f730f",
+        "name": "Scenario execution 3073f1feec034c979861c8f283539f64",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "9e59dbbe-3761-4f31-97cf-0ba111400823",
+        "name": "Scenario execution 31371e1cad37441d87321413ad9400b0",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "b20a4f2e-0668-4c4c-8dcd-88b08aadd4b4",
+        "name": "Scenario execution 365c24928b254d6ba73f78bba6e32b40",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "f44b7539-b5ec-4aa0-bdaf-d6d4b7981765",
+        "name": "Scenario execution 3aedb2e8561d41a7b43a94286617239a",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "66f0d365-a56c-4708-b978-190d8d28a9f2",
+        "name": "Scenario execution 3b92fb6c60854cf58ccdd046f5b09805",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "c028e233-b166-4552-8069-51bafcba11bd",
+        "name": "Scenario execution 3e25956db5394deb85003bbc9ff39c01",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "6291891a-b674-4d4d-867b-2a718ebd7d42",
+        "name": "Scenario execution 3f76c401c69a4aea986bf28d32ca89b3",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "512f4621-0fcf-4c17-b065-659910be9f63",
+        "name": "Scenario execution 3f7a31417bfb4ab2a72a8f45d6d12ff7",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "bf063177-413e-4736-bd68-faf8f19f0e1d",
+        "name": "Scenario execution 402424b71afc40268ad13e511e05da13",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "a506c252-d489-4d3d-b18a-6cdbb27f384f",
+        "name": "Scenario execution 434b00aade59439c9bf5f27141f484cb",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "6c9d42d5-be50-4b48-8e67-e52d5023e23e",
+        "name": "Scenario execution 45bba894666d443e8e009253aae32ad9",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "d3aea2b1-888c-42f7-9320-c661737750cd",
+        "name": "Scenario execution 4896cb3bb86c475bbf42b18003a23b86",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "04426194-243d-4e16-a819-f79dde64e882",
+        "name": "Scenario execution 490525925d1d4c0cb3cc55c3beb628da",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "39a12b1f-ef0f-44cb-8b73-594959efe934",
+        "name": "Scenario execution 4ba097db73e14a08a4041cb3e8967175",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "f6de1583-81d2-475e-8176-28268a2c57bc",
+        "name": "Scenario execution 4e4efecdcddb4dc7a31ec65d79fe9dd0",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "34ca4703-031d-4959-9b65-004bd3bcb4a0",
+        "name": "Scenario execution 541be3de6a714205b80db0e060916cdd",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "7b837be6-a7ec-41c9-82a3-2732085e43cc",
+        "name": "Scenario execution 55e9b5e6a461434990197479e273f277",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "4a14be7b-3d7b-486e-aa7c-8e749a27da8e",
+        "name": "Scenario execution 5972aa7ba0004c178971458b6e7ea450",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "7cc68491-fc28-4efd-b5a3-c74fc05edbf2",
+        "name": "Scenario execution 5b8c3c31ac174d56b28b2374e5e0c312",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "3ae8fd6c-c60d-49ed-a32f-5137d10994b2",
+        "name": "Scenario execution 5c35ee8082cd4b2781893aa6c8432593",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "a11abf6a-e014-4e9b-8598-80d4a9d36621",
+        "name": "Scenario execution 5dc24513c7884030845e30cdc4d8f68c",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "84c27455-c7ea-4444-bf58-18044dd05ce2",
+        "name": "Scenario execution 5e0b48a1e9094cee9c0cc01cc31324a3",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "124a6b93-7708-4549-be4a-b96e5daa9c5a",
+        "name": "Scenario execution 6670599f6ee04021afe2bc6c70ee6129",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "087dea2e-d83c-48a8-9aa5-92cfa249a71d",
+        "name": "Scenario execution 66806754f7a04a2bbffdf5a943335f1e",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "eccd8594-3e8e-49e9-98d5-8a1d929a8d84",
+        "name": "Scenario execution 66e0d5547a884b0cb397cf20cd1d417d",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "83c9d6bf-244c-4826-a68d-d2c5d90af681",
+        "name": "Scenario execution 67b43052bed549f59c34b1e4084587dc",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "1ebace31-721a-45b9-bb40-9c94daae427e",
+        "name": "Scenario execution 6dc02374a81e4b71b32802fd3349ccef",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "994c0106-2276-4cc5-b993-d38392add7a6",
+        "name": "Scenario execution 6e4679b58109476aa2a8ff1f7c26368b",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "0991e841-ab37-467f-9692-09dbf7df7964",
+        "name": "Scenario execution 6f861b6731ed4c8a9e9a4098dd1e6094",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "afbd2e6b-1651-4c67-bca4-62717dc4c0fe",
+        "name": "Scenario execution 74c5aa094f194d698d43f5786f3c940c",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "3829a8fd-e2ab-4423-9cb7-36ff159daacb",
+        "name": "Scenario execution 77ad080ce9f44ebb8dbf4240bdce4d43",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "b376a57a-fcd3-46ef-bae2-c2c745d5855c",
+        "name": "Scenario execution 796ad27721bd480b97439d9484f6e030",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "315ebded-33e1-40db-bbfc-7af3867c0e22",
+        "name": "Scenario execution 7be350b5c63f4e538569db1afbdd576e",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "f04557f3-9873-42f5-bfdd-60079d5e3797",
+        "name": "Scenario execution 7df791f18bda44e1849bd61d93ed6554",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "fb6b08fa-c094-4013-9c47-399b27e447dc",
+        "name": "Scenario execution 7eab3be3e583424fbfd7a554a561769b",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "184ebaf8-41c3-4d89-a972-5532086bcedc",
+        "name": "Scenario execution 8313499a9c624f2f920733bd4c9af7c6",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "c4c5e990-2a3d-48e0-aee2-eb3ab269d57b",
+        "name": "Scenario execution 831a1bf7fa22442daac0943bb52be5d6",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "472bed5a-c5f1-421e-866c-551e3a25d0cb",
+        "name": "Scenario execution 842a697c88404e568691e6e2dfc86637",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "0972abce-8002-4f6b-bcd0-ef1035dbdce4",
+        "name": "Scenario execution 8767d5d799a042e7946e509328b67c20",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "14eed0d4-a98e-4692-88a0-d54ee67e2542",
+        "name": "Scenario execution 889739576d234270a93d7bc10207e4da",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "7ae45ce3-14fa-4838-a558-6acbb12c4da6",
+        "name": "Scenario execution 88f6c00a1fd34026a0407d04f056a704",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "02ca3cc6-ba18-4b54-ab83-c50c5eaf700a",
+        "name": "Scenario execution 89b71148c35148e2a3083cf4c6fca5f9",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "2bb232c9-e3b1-4794-ba5b-80a3e4abc285",
+        "name": "Scenario execution 8a9282be92f54950ada4ff98a84a2f6d",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "5602a9b0-932a-4e55-88bc-b2bb6c352448",
+        "name": "Scenario execution 9201e654c4c44b33aaf8fff478a47880",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "8fc40b77-ac5e-43ae-9ea6-cb3a42b66cfa",
+        "name": "Scenario execution 94f3b28c7a024a65ae5de2362192c46e",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "3b9dbf86-53a7-48b0-90ea-0e9b63ddc4a4",
+        "name": "Scenario execution 962f55b1ab684778bf9ac52acfda118f",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "fe085254-49a8-4011-b126-fb06ec2345b6",
+        "name": "Scenario execution 965842487fb7431f82f2c89a4b234ee7",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "85ce4ff4-cf2f-4de9-8c70-08f47e6001c8",
+        "name": "Scenario execution 96db6dabbe294fd1b6a7725998071714",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "ee5f77bf-ece3-44b7-87f4-abd96519e74e",
+        "name": "Scenario execution 982a11eca03f4b39bdef65b53cfcd1e7",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "97897cdd-af98-444b-a43c-abd84ac1f653",
+        "name": "Scenario execution 994719b9b16843dd87025c965666a9c0",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "7c7bc025-1f42-4e91-bdcf-5ea411a229cc",
+        "name": "Scenario execution 997cf9b825e24d97bce0bf838953592b",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "bb56d96d-781e-4f24-a973-f1de5608f16e",
+        "name": "Scenario execution 9e33bbc8ec104cba9642000dbebb1bf9",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "8c10b47e-ca68-4144-8d90-38418e2e1c29",
+        "name": "Scenario execution a0192d6a19ab453985687496117b307a",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "aa79603c-ba2c-4a0f-8b54-359df0ba6459",
+        "name": "Scenario execution a5c6bb92f34c40edaa69b37307701523",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "1531c521-6234-48c9-a426-643c8bcf6405",
+        "name": "Scenario execution a5d10116e3a740d7924a27c9f50bee9b",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "a16533cb-d3d6-417b-b502-6040f8914170",
+        "name": "Scenario execution a8adb9539ebb4bb3b002f3d453237126",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "cda724cd-4cee-4d92-adec-1214864d9990",
+        "name": "Scenario execution ab4786a4a5d04ab3a85856a3319e07ec",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "b05003a0-65a0-4619-ac9f-e1f4c186059e",
+        "name": "Scenario execution ac1e87fe8560410ca66087a3cc60c947",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "7b1b7d2c-1c9f-4fcd-b1cc-41b08702f718",
+        "name": "Scenario execution af3ffc053cf048e58b332a652855e73f",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "ba9f42e4-a1fe-4047-9646-8d8963d3b759",
+        "name": "Scenario execution b01803669f4e4de486c6fa7887c9a30d",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "00cef3d2-db29-48bf-ad26-4a67c9952816",
+        "name": "Scenario execution b1158d04178d4e119af9cd97d2a918fe",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "7d0ea906-5497-45d7-b2f5-5613bef174eb",
+        "name": "Scenario execution b4127056526348bf941623750d76bb77",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "88801940-8fca-4ec0-8a97-f2b141159f0f",
+        "name": "Scenario execution b633de419bba46b0a8137d164b405358",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "da1c84f4-506d-40b3-a349-ac8452722985",
+        "name": "Scenario execution bc213c6e53d44dc6a1ace2b10134a5de",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "5a564d28-7528-46ca-868b-335c0a18dd35",
+        "name": "Scenario execution bd4bff8c4b144897bbc0503a921b0cfa",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "25648226-2294-4481-bcd7-6fd8d826af31",
+        "name": "Scenario execution beb7cbc1b45b443fb1937a6819a55725",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "9946ece0-a12c-47a8-b1c8-e7e4a22f5817",
+        "name": "Scenario execution bece3ceb64d34d9eada3009151456e07",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "231911f3-794e-497b-91f1-51d2a6fde02e",
+        "name": "Scenario execution c92bb611576c47aab0826073b2b10ad0",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "d09c37fc-e5fb-4589-b3a8-762574f563b9",
+        "name": "Scenario execution c9649e3237dd4c3090e604ad28f5d7e1",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "ff84cf72-cac8-41b9-a275-4247cafd0797",
+        "name": "Scenario execution cae625ad1f0b4509831491191b5e7a9a",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "096786ba-5d30-4df6-aa03-b81730b99cb5",
+        "name": "Scenario execution cf83c43aa58f4a63ae3863c3ab4de87e",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "ff27a494-cf73-4da9-8994-b1139babca98",
+        "name": "Scenario execution d2e9d7de8fe7462bbad7654e41f8d44d",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "f6270de6-66ae-44d3-9fb1-ebe652d7a592",
+        "name": "Scenario execution d4f19b3b012b4d35976c5554f398c139",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "69dc56b9-24ea-4b01-88d9-3eabec08acba",
+        "name": "Scenario execution d734045c8a284618a4c470834725e523",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "f92172f3-6e55-4858-ba86-4db9190d86a7",
+        "name": "Scenario execution d84ff567047940e59c8ddbd1dd34bce2",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "18c898ee-04f8-4f19-a3ec-e6a47aee26df",
+        "name": "Scenario execution d9cf7b4c473e42afbf35e7c3558207b7",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "1b448801-c0e1-4974-9307-1b0aa6051f36",
+        "name": "Scenario execution e139d32b3fdc42b39ef72462b50a6728",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "ca3c73e0-3fd2-4299-892d-b6ac631547f2",
+        "name": "Scenario execution e177a94569384880abe299128c4a0d19",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "fdcbdb40-e3e5-44bd-96ea-cac69684150b",
+        "name": "Scenario execution e3722d173d1149ce93db97cf6ae95849",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "ea5ae797-6dc8-4ba3-af12-4bc23316bacc",
+        "name": "Scenario execution e530aec8c87142538d1bc03af4744bfd",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "4a3a5a0c-5228-46bb-a1f8-198a0ed2de04",
+        "name": "Scenario execution e57bd5ab9c6344e2aa32c498199116bd",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "693ba7b3-8b72-47d2-98ab-eb2592d28c75",
+        "name": "Scenario execution e7a83c1c75f74c55879a2f55ee435dbe",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "70908fd6-ee9e-4a84-8e93-848ab2362bff",
+        "name": "Scenario execution eb35ad6d51b54cc6b1748c1c7a5db643",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "281acd67-23ec-43a3-80d5-e54fdcddc5a8",
+        "name": "Scenario execution eeac5f77119947dbae1e8d2ab9c6f66e",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "908b9b54-0722-4314-8831-59cde47c424a",
+        "name": "Scenario execution ef62032c6c6a4f3abac9e3bc890a2a2a",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "8ba12a61-bbaa-4bc4-beba-108c72f90c3f",
+        "name": "Scenario execution f05366a56ada410699b99a20efe746fb",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "c3ae4619-4fba-44da-a3cd-6144570ad6df",
+        "name": "Scenario execution f4315cbd485c4a528f59e8b3349f4423",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "294a10c6-838d-4240-92bf-d355a8f62957",
+        "name": "Scenario execution f7c3cee13432480299e2d37471bfff43",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "5e67940e-a066-45ec-911a-cbea2bd066ff",
+        "name": "Scenario execution f883c30cc0a04cf2b7ebfd26f01261f8",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "7d47954e-1fe6-4d46-82d9-b4c2ac65529e",
+        "name": "Scenario execution f9e8c7ce7a464de59db59146ae200c1a",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "8bec684b-58f5-4ed2-83ba-cafe4dfefc4c",
+        "name": "Scenario execution fa3b16d403f942cb84c8d7f7f0a4d9df",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "4ff5e92a-72a8-46f6-9dd9-f603610f714e",
+        "name": "Scenario execution fbb6a8119b7e488d93ce96a03969bc2c",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "8e4593a2-6528-4f5f-abbf-328e46417dcc",
+        "name": "Scenario execution fc32df4169844f25a285f8c5c1a274c9",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "3b509aca-742d-4ed4-ac43-34aa18527383",
+        "name": "Scenario execution fc91ef9c93344426984dd272dbafe93e",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "a7a5f4ef-0966-47db-8ad1-103d6d95127e",
+        "name": "Scenario execution fde48fdd4d884c5da91aa5bb90636b34",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "dbd49a4a-ba2d-40d0-9348-2db24fc4b0b6",
+        "name": "Service Creation Lateral Movement",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "bcdbf6b9-14c5-495c-be84-37bce32c312b",
+        "name": "Signed Binary Proxy Execution",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "e448ec26-fabb-4587-98f6-42e086a070f6",
+        "name": "SMB-Enum-Credential-Validate",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "03f5ae57-dd1a-422f-b8eb-779968bd3c9c",
+        "name": "SOC Lab - PowerShell cmd and bounded file operations",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "65f72d5e-77a9-4562-bb9c-05355f408a01",
+        "name": "SOC Lab - PowerShell cmd and bounded file operations",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "ee2f8c36-e78c-4481-a4ae-0638fe1d1a0d",
+        "name": "SOC Lab - PowerShell cmd and bounded file operations",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "4c28c132-d7d7-4a04-8908-d643b7cb1d58",
+        "name": "Stowaway",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "564ae20d-778d-4965-93dc-b523be2e2ab4",
+        "name": "Super Spy",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "9e1297bd-47cd-455e-a258-bdf570ea0032",
+        "name": "Survey GUI - Inventory and local log metadata v4",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "9e1297bd-47cd-455e-a258-bdf570ea0034",
+        "name": "Survey GUI - Inventory and local log metadata v5",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "169cdc73-8fea-49cf-9021-d0b3c24e2b17",
+        "name": "Task Hunter",
+        "sources": [
+          "response"
+        ]
+      },
+      {
+        "id": "56aebecf-abca-40c1-ad24-658e7c25b55b",
+        "name": "Terminal",
+        "sources": [
+          "manx"
+        ]
+      },
+      {
+        "id": "1a98b8e6-18ce-4617-8cc5-e65a1a9d490e",
+        "name": "Thief",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "f98193a0-8b5b-4b5e-a5aa-e8c3adfcd4e6",
+        "name": "Undercover",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "4486645d-b7d0-5d64-98b2-fce491de1e8e",
+        "name": "Web Application Attack Simulation (SQLi, XSS, Brute Force)",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "f027bbfa-02a9-5db9-a1e4-4db70aa59277",
+        "name": "Web Attack Flood Simulation (High Volume & Noise)",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "dc415ac0-ecfa-4867-a991-39e103fa4e95",
+        "name": "Window attack testing",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "9fc7e841-1173-48f2-b12b-4e358a6f4b2c",
+        "name": "Windows User Discovery Scenario Plan",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "0b5636cf-f019-4ec9-aa7c-6e4f55505374",
+        "name": "Windows Worm #1",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "725226e0-45b8-4432-84ee-144d3f37ff8d",
+        "name": "Windows Worm #2",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "ddbd1850-5fd7-41d5-a7a1-1b15dac49090",
+        "name": "Windows Worm #3",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "be08ec07-60b3-4eed-8130-01bddcb6e774",
+        "name": "Windows-to-Ubuntu Lateral Move",
+        "sources": [
+          "local"
+        ]
+      },
+      {
+        "id": "78e7504d-968f-477d-8806-4d6c04b94431",
+        "name": "Worm",
+        "sources": [
+          "stockpile"
+        ]
+      },
+      {
+        "id": "c724545d-a4cc-492e-8075-2ab9a699c847",
+        "name": "You Shall (Not) Bypass",
+        "sources": [
+          "stockpile"
+        ]
+      }
+    ]
   }
 }

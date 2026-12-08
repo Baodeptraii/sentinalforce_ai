@@ -1,6 +1,6 @@
 id: SCENARIO-06
 name: Khai Thác Ứng Dụng Công Khai – SQL Injection → RCE → Web Shell
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part1.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part1.md
 format: scenario_description
 executable: false
 content: '### Kịch bản 06 – Khai Thác Ứng Dụng Công Khai – SQL Injection → RCE → Web

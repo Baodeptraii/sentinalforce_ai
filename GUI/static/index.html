@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="vi">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SOC Console</title><script src="/console.js" defer></script><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/flow.css"><script src="/app.js" defer></script><script src="/scenario-core.js" defer></script><script src="/scenario-execution.js" defer></script><script src="/scenario.js" defer></script><script src="/flow-core.js" defer></script><script src="/flow.js" defer></script><link rel="stylesheet" href="/console.css"><link rel="stylesheet" href="/shell.css"><script defer src="/shell.js"></script><link rel="stylesheet" href="/refinement.css"><script defer src="/flow-live.js"></script></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>SOC Console</title><script src="/console.js" defer></script><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/flow.css"><script src="/app.js" defer></script><script src="/scenario-core.js" defer></script><script src="/scenario-execution.js" defer></script><script src="/scenario.js" defer></script><script src="/flow-core.js" defer></script><script src="/flow.js" defer></script><link rel="stylesheet" href="/console.css"><link rel="stylesheet" href="/shell.css"><script defer src="/shell.js"></script><link rel="stylesheet" href="/refinement.css"><link rel="stylesheet" href="/polish.css"><script defer src="/flow-live.js"></script></head>
 <body>
 <svg class="symbols" aria-hidden="true">
 <symbol id="radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 20 4M12 3v3M3 12h3"/><circle cx="12" cy="12" r="1"/></symbol>
@@ -12,13 +12,14 @@
 <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol>
 <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
 <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></symbol>
+<symbol id="chart" viewBox="0 0 24 24"><path d="M4 20V4m0 16h16M8 16v-5m4 5V8m4 8v-3"/></symbol>
 <symbol id="file" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7Zm0 0v6h5M8 13h8M8 17h5"/></symbol></svg>
 <aside class="sidebar">
 <a class="brand" href="/"><span class="brand-icon"><svg><use href="#radar"/></svg></span><span>SOC<span class="brand-light">Console</span></span></a>
 <div class="workspace"><span class="workspace-icon">S</span><div><strong>SOC Lab</strong><small>Môi trường khảo sát nội bộ</small></div><span class="dots">···</span></div>
 <button type="button" id="workspace-flow" class="workspace-mode"><span>Ứng dụng / Luồng hệ thống</span><span aria-hidden="true">⇄</span></button>
 <p class="nav-label">KHÔNG GIAN LÀM VIỆC</p>
-<nav aria-label="Điều hướng chính"><div class="nav-group"><button id="nav-survey" class="nav-item selected"><svg><use href="#radar"/></svg>Khảo sát mục tiêu</button><button id="nav-history" class="nav-item nav-child"><svg><use href="#clock"/></svg>Lịch sử khảo sát<span id="history-count" class="count">0</span></button></div><div class="nav-group"><button id="nav-scenario" class="nav-item"><svg><use href="#file"/></svg>Sinh kịch bản</button><button id="nav-library" class="nav-item nav-child"><svg><use href="#layers"/></svg>Kho kịch bản</button><button id="nav-abilities" class="nav-item nav-child"><svg><use href="#layers"/></svg>Kho hành vi</button></div><button id="nav-flow" hidden>Luồng hệ thống</button><a href="/report.html" class="nav-item"><svg><use href="#file"/></svg>Báo cáo thực thi</a><button id="nav-config" class="nav-item"><svg><use href="#settings"/></svg>Cấu hình kết nối</button></nav>
+<nav aria-label="Điều hướng chính"><div class="nav-group"><button id="nav-survey" class="nav-item selected"><svg><use href="#radar"/></svg>Khảo sát mục tiêu</button><button id="nav-history" class="nav-item nav-child"><svg><use href="#clock"/></svg>Lịch sử khảo sát<span id="history-count" class="count">0</span></button></div><div class="nav-group"><button id="nav-scenario" class="nav-item"><svg><use href="#file"/></svg>Sinh kịch bản</button><button id="nav-library" class="nav-item nav-child"><svg><use href="#layers"/></svg>Kho kịch bản</button><button id="nav-abilities" class="nav-item nav-child"><svg><use href="#layers"/></svg>Kho hành vi</button></div><button id="nav-flow" hidden>Luồng hệ thống</button><a href="/report.html" class="nav-item"><svg><use href="#file"/></svg>Báo cáo thực thi</a><a href="/assessment.html" class="nav-item"><svg><use href="#chart"/></svg>Đánh giá hệ thống</a><button id="nav-config" class="nav-item"><svg><use href="#settings"/></svg>Cấu hình kết nối</button></nav>
 
 
 <button id="theme-toggle" class="button secondary theme-toggle" type="button" aria-pressed="false">☾ Giao diện tối</button></aside>
@@ -74,8 +75,8 @@
   <section class="card scenario-card" aria-label="Trạng thái Scenario Agent">
     <h2 id="scenario-run-status">Chưa có lượt lập kế hoạch</h2>
     <div id="scenario-progress-line" class="progress-line" hidden><div class="progress-track"><div id="scenario-progress-fill" class="activity-indicator"></div></div><span id="scenario-progress-number">Đang chờ</span></div>
-    <p id="scenario-key-message" role="status" aria-live="polite"></p><p id="scenario-retry-countdown" class="muted-note" role="status" aria-live="polite" hidden></p><details id="scenario-diagnostics" class="technical-detail"><summary>Chi tiết điều phối &amp; thông tin cần bổ sung</summary><p id="scenario-feedback"></p></details>
-    <details id="scenario-events-panel" class="technical-detail"><summary>Diễn biến Scenario Agent <span id="scenario-event-count">0 sự kiện</span></summary><ol id="scenario-events" class="survey-events" aria-label="Các sự kiện Scenario Agent đã ghi nhận"></ol></details>
+    <p id="scenario-key-message" role="status" aria-live="polite"></p><p id="scenario-retry-countdown" class="muted-note" role="status" aria-live="polite" hidden></p><details id="scenario-diagnostics" class="technical-detail" hidden><summary>Mục cần xử lý</summary><p id="scenario-feedback"></p></details>
+    <details id="scenario-events-panel" class="technical-detail" hidden><summary>Nhật ký lập kế hoạch <span id="scenario-event-count"></span></summary><ol id="scenario-events" class="survey-events" aria-label="Các bước lập kế hoạch đã ghi nhận"></ol></details>
     <div id="scenario-resume" hidden><label id="scenario-clarification-label" for="scenario-clarification">Bổ sung thông tin nếu được yêu cầu</label><textarea id="scenario-clarification" rows="3" maxlength="4000"></textarea><button id="scenario-resume-button" type="button" class="button secondary">Tiếp tục lượt này</button></div>
     <div id="scenario-actions" class="scenario-actions" hidden aria-label="Thao tác kịch bản">
       <button id="scenario-add-library" type="button" class="button secondary">Thêm vào kho kịch bản</button>
@@ -84,6 +85,7 @@
       <button id="scenario-delete" type="button" class="button secondary">Xóa khỏi lịch sử</button>
       <button id="scenario-execute" type="button" class="button primary" title="Kiểm tra nguồn, mục tiêu và điều kiện; chưa gửi lệnh">Kiểm tra thực thi</button>
     </div>
+    <label class="muted-note"><input type="checkbox" id="execution-independent"> Tiếp tục khi lỗi — tôi xác nhận các bước độc lập, không cần kết quả bước trước.</label>
     <p id="scenario-action-hint" class="muted-note" hidden></p>
     <section id="scenario-execution" class="execution-panel" hidden aria-label="Thực thi kịch bản qua CALDERA">
       <h3 id="execution-status">Chưa kiểm tra thực thi</h3>
@@ -92,7 +94,8 @@
       <p id="execution-message" role="status" aria-live="polite"></p>
       <div id="execution-progress-line" class="progress-line execution-progress-line" hidden><div class="progress-track"><div id="execution-progress-fill" class="activity-indicator"></div></div><span id="execution-progress-number">0 / 0 bước</span></div>
       <button id="execution-refresh-preview" class="button secondary" type="button" hidden>Kiểm tra lại điều kiện</button>
-      <p id="execution-blockers" class="execution-multiline"></p>
+      <div id="execution-issues" class="execution-issues" hidden></div>
+      <details id="execution-technical" class="technical-detail" hidden><summary>Chi tiết kiểm tra</summary><p id="execution-blockers" class="execution-multiline"></p></details>
       <ol id="execution-step-list"></ol>
       <div id="execution-confirmation" hidden>
         <p>Xác nhận này chỉ áp dụng cho kế hoạch, mục tiêu và thứ tự bước hiện tại.</p>
@@ -153,6 +156,16 @@
   <div class="page-heading"><div><div class="eyebrow">THƯ VIỆN KỊCH BẢN</div><h1>Kho kịch bản</h1><p>Duyệt, tìm kiếm và mở lại các kịch bản hiện có.</p></div><button type="button" id="back-to-scenario" class="button secondary">← Sinh kế hoạch</button></div>
   <div id="library-notice" class="notice" role="status" aria-live="polite" hidden></div>
   <div id="library-stats" class="library-stats"></div>
+  <details class="card library-card caldera-inventory">
+    <summary><strong id="caldera-inventory-title">Danh mục CALDERA · Chỉ đọc</strong></summary>
+    <p id="caldera-inventory-status" class="muted-note" role="status"></p>
+    <div class="library-toolbar">
+      <label class="search-field"><span class="sr-only">Tìm hồ sơ CALDERA</span><input type="search" id="caldera-inventory-search" placeholder="Tìm theo tên, ID hoặc nguồn…"></label>
+      <label><input type="checkbox" id="caldera-inventory-unmatched"> Chỉ mục chưa có ID trong GUI</label>
+    </div>
+    <p id="caldera-inventory-results" class="muted-note" role="status"></p>
+    <ul id="caldera-inventory-list"></ul>
+  </details>
   <div class="card library-card">
     <div class="library-toolbar"><div class="search-field"><svg><use href="#radar"/></svg><label class="sr-only" for="library-search">Tìm trong kho kịch bản</label><input type="search" id="library-search" placeholder="Tìm tên, mô tả hoặc mã hành vi…"></div><select id="library-scope" aria-label="Phạm vi khảo sát"><option value="all">Mọi phạm vi</option><option value="endpoint">Có Endpoint</option><option value="web">Có Web</option></select></div>
     <div id="library-filters" class="filter-pills" role="group" aria-label="Lọc nguồn kịch bản"></div>

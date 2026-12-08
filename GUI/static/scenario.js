@@ -10,26 +10,7 @@
   let scenarioActionBusy = false, currentScenario = null, baseItems = [], scenarioVersion = 0, profileVersion = 0;
   let previewSubmitting = false, resumeSubmitting = false;
   const lastScenarioStatus = new Map();
-  const phaseLabels = {
-    starting: 'Khởi tạo',
-    queued: 'Đang chờ xử lý',
-    parse: 'Phân tích yêu cầu',
-    analyzing: 'Phân tích yêu cầu',
-    validate_request: 'Kiểm tra yêu cầu',
-    retrieve: 'Tìm hành vi phù hợp',
-    retrieving: 'Tìm kiếm hành vi',
-    ground_behaviors: 'Đối chiếu bằng chứng khảo sát',
-    grounding: 'Kiểm tra bằng chứng',
-    build_plan: 'Lập kế hoạch kịch bản',
-    planning: 'Lập kế hoạch',
-    validate_plan: 'Kiểm tra kế hoạch',
-    validating: 'Kiểm tra điều kiện thực thi',
-    repairing: 'Sửa kế hoạch theo ràng buộc',
-    finalize: 'Hoàn tất kịch bản',
-    saving: 'Lưu kế hoạch',
-    completed: 'Hoàn tất',
-    done: 'Hoàn tất'
-  };
+  const phaseLabels = core.phaseLabels;
   const statusLabels = {
     cancelled: 'Đã hủy sinh kịch bản',
     cancelling: 'Đang hủy sinh kịch bản',
@@ -128,13 +109,14 @@
       const result = job.result || {};
       const activePhase = job.phase || result.resume_phase || result.phase || '';
       const phaseText = phaseLabels[activePhase] || '';
-      const events = Array.isArray(job.events) ? job.events : [];
+      const events = (Array.isArray(job.events) ? job.events : []).map(core.scenarioEvent).filter(Boolean);
       const baseTitle = labels[job.status] || job.status;
       el('scenario-run-status').textContent = job.status === 'completed'
         ? baseTitle
         : baseTitle + (phaseText && phaseText !== baseTitle ? ' · ' + phaseText : '');
-      const lastEvent = events.length ? events[events.length - 1].text : '';
-      el('scenario-key-message').textContent = job.error || result.error || (running && lastEvent ? lastEvent : (['needs_information','insufficient_coverage'].includes(job.status) ? 'Cần bổ sung thông tin. Xem chi tiết bên dưới để tiếp tục.' : ''));
+      el('scenario-key-message').textContent = ['needs_information','insufficient_coverage'].includes(job.status)
+        ? 'Xem mục cần xử lý bên dưới để tiếp tục.'
+        : (job.error || result.error) ? 'Lượt lập kế hoạch gặp lỗi. Xem mục cần xử lý.' : '';
       el('scenario-progress-line').hidden = false;
       if (running) {
         el('scenario-progress-fill').className = 'activity-indicator running';
@@ -143,29 +125,26 @@
         if (job.status === 'cancelling') parts.push('Đang hủy');
         else if (phaseText) parts.push(phaseText);
         else parts.push('Đang chạy');
-        if (events.length) parts.push(events.length + ' sự kiện');
         el('scenario-progress-number').textContent = parts.join(' · ');
       } else if (job.status === 'completed') {
         el('scenario-progress-fill').className = 'activity-indicator determinate';
         el('scenario-progress-fill').style.width = '100%';
-        el('scenario-progress-number').textContent = '100%';
+        el('scenario-progress-number').textContent = 'Đã lập kế hoạch';
       } else {
         el('scenario-progress-fill').className = 'activity-indicator';
         el('scenario-progress-fill').style.width = '';
         el('scenario-progress-number').textContent = labels[job.status] || 'Đã dừng';
       }
-      el('scenario-events-panel').hidden = false;
-      el('scenario-event-count').textContent = events.length + ' sự kiện';
+      const visibleEvents = events.slice(-20);
+      el('scenario-events-panel').hidden = !visibleEvents.length;
+      el('scenario-event-count').textContent = visibleEvents.length + ' sự kiện';
       el('scenario-events').replaceChildren();
-      for (const ev of events.slice(-20)) {
+      for (const ev of visibleEvents) {
         const li = node('li');
-        const tm = node('time', ev.time ? new Date(ev.time).toLocaleTimeString('vi-VN') : '—');
-        const evPhase = ev.phase ? (phaseLabels[ev.phase] || ev.phase) : '';
-        const txt = node('span', (evPhase ? evPhase + ' · ' : '') + (ev.text || ''));
-        li.append(tm, txt);
+        if (ev.time) li.append(node('time', ev.time));
+        li.append(node('span', [ev.stage, ev.message].filter(Boolean).join(' · ')));
         el('scenario-events').append(li);
       }
-      if (!events.length) el('scenario-events').append(node('li', 'Chưa có sự kiện được ghi nhận.'));
       const prevStatus = lastScenarioStatus.get(id);
       if (prevStatus && ['running','cancelling'].includes(prevStatus) && !running) {
         toast('Sinh kịch bản: ' + (labels[job.status] || job.status), job.status === 'completed' ? 'good' : ['needs_information','insufficient_coverage','waiting_quota','waiting_budget','waiting_service'].includes(job.status) ? 'warn' : 'bad');
@@ -174,18 +153,20 @@
       el('scenario-diagnostics').open = ['needs_information','insufficient_coverage','error','invalid_plan','waiting_service','waiting_quota'].includes(job.status);
       el('scenario-run-details').textContent = JSON.stringify({id:job.id, status:job.status,
         source: job.input_source || 'legacy_profile', planning_source: job.fixed_case ? {kind:'reviewed_template',case_id:job.fixed_case.case_id,llm_called:false} : {kind:job.planning_engine || 'historical_unknown'}, survey: job.survey, evidence: result.evidence_quality,
-        readiness: result.readiness, execution_readiness: result.execution_readiness, detection_readiness: result.detection_readiness,
+        readiness: result.readiness, execution_readiness: result.execution_readiness, detection_readiness: result.detection_readiness, error: job.error,
         result, provenance: 'Xem input_manifest, context_selection, compatibility_report và step_evidence để đối chiếu Survey'}, null, 2);
-      el('scenario-feedback').textContent = [job.error, result.error,
-        ...(result.grounding_diagnostics?.status === 'invalid_grounding' ? ['Bằng chứng AI đề xuất chưa vượt qua kiểm tra.', ...(result.grounding_diagnostics.errors || [])] : []),
-        ...(result.analyzed_behaviors?.length ? ['Các hành vi đang đối chiếu:', ...result.analyzed_behaviors.map(b => b.description + ' — nguồn: ' + b.source_quote)] : []),
-        ...(result.retry_not_before ? ['Có thể thử lại sau: '+result.retry_not_before] : []),
+      const feedback = core.summarizeBlockers([job.error, result.error,
+        ...(result.grounding_diagnostics?.status === 'invalid_grounding' ? ['Cần kiểm tra lại bằng chứng của các bước đề xuất.'] : []),
         ...(result.budget_reason === 'phase_input_limit'
           ? ['Ngữ cảnh vượt giới hạn đầu vào của bước này. Hãy giảm phạm vi hoặc điều chỉnh ngân sách trước khi tiếp tục.']
-          : result.budget_reason ? ['Giới hạn nội bộ: '+result.budget_reason+'.' + (job.status === 'waiting_budget' ? ' Hãy thử lại khi ngân sách được cấp lại.' : '')] : []),
+          : result.budget_reason ? ['Đã chạm giới hạn ngân sách AI.' + (job.status === 'waiting_budget' ? ' Hãy tiếp tục khi ngân sách được cấp lại.' : '')] : []),
         ...((job.token_metrics || result.token_metrics) ? [tokenSummary(job.token_metrics || result.token_metrics)] : []),
         ...(result.questions || []),
-        ...(result.validation_errors || []), ...(result.uncovered_behaviors || []), ...(result.blockers || [])].filter(Boolean).join('\n');
+        ...(result.validation_errors || []), ...(result.uncovered_behaviors || []), ...(result.blockers || [])]);
+      el('scenario-feedback').textContent = feedback.slice(0, 4)
+        .map(({text, action}) => [text, action].filter(Boolean).join(' ')).join('\n');
+      if (feedback.length > 4) el('scenario-feedback').textContent += '\nXem dữ liệu kỹ thuật để đối chiếu các mục còn lại.';
+      el('scenario-diagnostics').hidden = !feedback.length;
       el('scenario-resume').hidden = !['needs_information','waiting_service','waiting_quota','error','invalid_plan','insufficient_coverage','waiting_budget','budget_exceeded'].includes(job.status) || !result.run_id;
       const needsAnswer=['needs_information','insufficient_coverage'].includes(job.status);
       el('scenario-clarification').hidden=!needsAnswer;el('scenario-clarification-label').hidden=!needsAnswer;
@@ -287,6 +268,7 @@
           el('scenario-run-status').textContent = 'Đã xóa khỏi lịch sử';
           el('scenario-progress-line').hidden = true;
           el('scenario-events-panel').hidden = true;
+          el('scenario-diagnostics').hidden = true;
           el('scenario-retry-countdown').hidden = true;
           el('scenario-feedback').textContent = '';
           el('scenario-files').replaceChildren();
@@ -488,9 +470,38 @@
     selectTab(detailTab);
   }
   let catalogAbilities = [];
+  const libraryTabs = {all:'Tất cả',generated:'Kịch bản đã sinh'};
+  function renderCalderaInventory() {
+    const snapshot = data?.caldera_inventory;
+    const list = el('caldera-inventory-list');
+    list.replaceChildren();
+    if (!Array.isArray(snapshot?.items)) {
+      el('caldera-inventory-status').textContent = 'Chờ bản danh mục CALDERA từ máy chủ.';
+      return;
+    }
+    const guiIds = new Set(data.items.map(item => item.id));
+    const matches = snapshot.items.filter(item => guiIds.has(item.id)).length;
+    const stamp = new Date(snapshot.captured_at);
+    el('caldera-inventory-title').textContent = `Danh mục CALDERA · ${snapshot.items.length} hồ sơ chỉ đọc`;
+    el('caldera-inventory-status').textContent = `${matches} ID cũng có trong kho GUI · Nguồn: tệp hồ sơ CALDERA`
+      + (Number.isFinite(stamp.getTime()) ? ' · Cập nhật ' + stamp.toLocaleString('vi-VN') : '');
+    const query = el('caldera-inventory-search').value.trim().toLowerCase();
+    const unmatched = el('caldera-inventory-unmatched').checked;
+    const rows = snapshot.items.filter(item => (!unmatched || !guiIds.has(item.id))
+      && [item.name, item.id, ...item.sources].join(' ').toLowerCase().includes(query));
+    el('caldera-inventory-results').textContent = rows.length + ' hồ sơ';
+    for (const row of rows) {
+      const item = node('li');
+      item.append(node('strong', row.name), node('code', row.id),
+        node('small', row.sources.join(', ') + ' · ' + (guiIds.has(row.id) ? 'Có cùng ID trong GUI' : 'Chỉ có trong danh mục CALDERA')));
+      list.append(item);
+    }
+  }
   function renderLibrary() {
     if (!data) return;
-    const filtered = core.filterExecution(core.filterScenarios(data.items, el('library-search').value, family, el('library-scope').value), catalogAbilities, el('library-platform').value, el('library-executor').value);
+    const matches = core.filterExecution(core.filterScenarios(data.items, el('library-search').value, 'all', el('library-scope').value), catalogAbilities, el('library-platform').value, el('library-executor').value);
+    const generated = matches.filter(item => item.family === 'generated');
+    const filtered = family === 'generated' ? generated : matches;
     const pages = Math.max(1, Math.ceil(filtered.length / pageSize));
     page = Math.min(page, pages);
     el('library-count').textContent = filtered.length + ' kịch bản';
@@ -514,24 +525,35 @@
       el('library-list').append(button);
     }
     for (const button of el('library-filters').children) {
-      const selected = button.dataset.family === family;
+      const key = button.dataset.family;
+      const selected = key === family;
+      button.textContent = libraryTabs[key] + ' · ' + (key === 'generated' ? generated.length : matches.length);
       button.classList.toggle('active', selected);
       button.setAttribute('aria-pressed', String(selected));
     }
   }
   function renderLibrarySummary() {
+    renderCalderaInventory();
     el('library-stats').replaceChildren();
     el('library-filters').replaceChildren();
     el('dataset-groups').replaceChildren();
-    const total = node('div', undefined, 'stat-card');
-    total.append(node('span', 'Tổng kịch bản'), node('strong', String(data.items.length)), node('small', 'Kho hiện có'));
-    el('library-stats').append(total);
-    for (const [key,label] of [['endpoint','Endpoint'],['web','Dịch vụ web']]) { const stat=node('div',undefined,'stat-card'); stat.append(node('span',label),node('strong',String(data.items.filter(x=>x.scope.includes(key)).length)),node('small','Kịch bản thuộc phạm vi này')); el('library-stats').append(stat); }
-    const tabGroups = [['all', 'Tất cả'], ['generated', 'Kịch bản đã sinh']];
-    if (!tabGroups.some(([k]) => k === family)) family = 'all';
-    for (const [key, label] of tabGroups) {
-      const count = key === 'all' ? data.items.length : data.items.filter(item => item.family === key).length;
-      const button = node('button', label + ' · ' + count);
+    const withEndpoint = data.items.filter(item => item.scope.includes('endpoint')).length;
+    const withWeb = data.items.filter(item => item.scope.includes('web')).length;
+    const both = data.items.filter(item => item.scope.includes('endpoint') && item.scope.includes('web')).length;
+    for (const [label,count,note] of [
+      ['Tổng kịch bản',data.items.length,'Toàn bộ kho'],
+      ['Chỉ Endpoint',withEndpoint-both],
+      ['Chỉ Web',withWeb-both],
+      ['Endpoint + Web',both]
+    ]) {
+      const stat = node('div', undefined, 'stat-card');
+      stat.append(node('span',label),node('strong',String(count)));
+      if (note) stat.append(node('small',note));
+      el('library-stats').append(stat);
+    }
+    if (!Object.hasOwn(libraryTabs,family)) family = 'all';
+    for (const [key, label] of Object.entries(libraryTabs)) {
+      const button = node('button', label);
       button.type = 'button'; button.dataset.family = key;
       button.onclick = () => { family = key; page = 1; renderLibrary(); };
       el('library-filters').append(button);
@@ -673,6 +695,7 @@
   el('download-yaml').onclick = () => { if (currentPreview) download(currentPreview.yaml, currentPreview.filename); };
   for (const id of ['library-platform','library-executor']) el(id).onchange = () => { page = 1; renderLibrary(); };
   el('library-search').oninput = el('library-scope').onchange = () => { page = 1; renderLibrary(); };
+  el('caldera-inventory-search').oninput = el('caldera-inventory-unmatched').onchange = renderCalderaInventory;
   el('library-prev').onclick = () => { page--; renderLibrary(); };
   el('library-next').onclick = () => { page++; renderLibrary(); };
   el('reset-library-filters').onclick = () => { family = 'all'; page = 1; el('library-search').value = ''; el('library-scope').value = 'all'; el('library-platform').value = 'all'; el('library-executor').value = 'all'; renderLibrary(); };

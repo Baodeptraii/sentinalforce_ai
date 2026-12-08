@@ -50,7 +50,7 @@ class ProcessIntentTests(unittest.TestCase):
             '_behavior_queries':analysis()['behaviors']},self.target,'keyword')
         self.assertIn(CMD,result['behavior_candidates']['B1'])
         self.assertTrue(any(x['ability_id']==CMD for x in result['intent_candidates']['B1']))
-        self.assertLessEqual(len(result['behavior_candidates']['B1']),6)
+        self.assertLessEqual(len(result['behavior_candidates']['B1']),10)
 
     def test_real_source_relation_is_static_evidence(self):
         result=validate_grounding(self.response(),analysis(),self.retrieval(),self.target)

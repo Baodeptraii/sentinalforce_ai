@@ -302,7 +302,8 @@ class ExecutionTests(unittest.TestCase):
     def test_error_exit_does_not_dispatch_later_steps(self):
         second=copy.deepcopy(self.ctx['steps'][0]);second['step']['step_index']=2
         self.ctx['steps'].append(second);self.api.exit_code='1'
-        result=self.confirm_sync(self.preview());self.assertEqual(result['state'],'recovery_required')
+        result=self.confirm_sync(self.preview());self.assertEqual(result['state'],'failed')
+        self.assertTrue(result['group_restored']);self.assertEqual(result['command_status'],'incomplete')
         self.assertEqual(sum(b=={'status':-3} for _,_,b in self.api.calls),1)
     def test_oversized_output_not_persisted_and_secrets_redacted(self):
         self.api.stdout='X'*100000;result=self.confirm_sync(self.preview())
@@ -446,3 +447,174 @@ class OpenPolicyTests(unittest.TestCase):
         checked = execution.preflight('a'*32, self.config, self.api, self.ctx)
         self.assertTrue(checked['ready'], checked['blockers'])
         self.assertTrue(any(row['runner_evidence'] for row in checked['steps']))
+
+
+class StepOutcomeAPI(FakeAPI):
+    """Every completed link returns its own exit result, including failures."""
+    def __init__(self, ctx, codes):
+        super().__init__(ctx)
+        self.codes = codes
+        self.result_reads = []
+
+    def call(self, path, method='GET', body=None):
+        p = path.split('?')[0]
+        if '/links/' in p and p.endswith('/result'):
+            index = int(p.split('/')[-2].split('-')[-1])-1
+            self.result_reads.append(index)
+            code = self.codes[index]
+            return {'result': base64.b64encode(json.dumps({
+                'exit_code': code, 'stdout': 'output-'+str(index+1),
+                'stderr': 'step failed' if code != '0' else ''}).encode()).decode()}
+        result = super().call(path, method, body)
+        if '/links/' in p and method == 'PATCH' and body == {'status': -3}:
+            index = int(p.split('/')[-1].split('-')[-1])-1
+            self.links[index]['status'] = 0 if self.codes[index] == '0' else 1
+            return copy.deepcopy(self.links[index])
+        return result
+
+
+class IndependentStepsTests(unittest.TestCase):
+    setUp = ExecutionTests.setUp
+    preview = ExecutionTests.preview
+    confirm_sync = ExecutionTests.confirm_sync
+
+    def configure(self, codes, independent=True):
+        first = copy.deepcopy(self.ctx['steps'][0])
+        self.ctx['steps'] = []
+        for i in range(len(codes)):
+            row = copy.deepcopy(first);row['step']['step_index'] = i+1
+            self.ctx['steps'].append(row)
+        if independent:self.ctx['plan']['metadata']['execution_mode']='independent_steps'
+        self.api = StepOutcomeAPI(self.ctx, codes)
+
+    def sent(self):
+        return sum(body == {'status': -3} for _,method,body in self.api.calls if method=='PATCH')
+
+    def test_failure_then_success_continues_and_preserves_error(self):
+        self.configure(['1','0'])
+        result=self.confirm_sync(self.preview())
+        self.assertEqual(self.sent(),2)
+        self.assertEqual([x['state'] for x in result['steps']],['error','completed'])
+        self.assertEqual(result['steps'][0]['exit_code'],'1')
+        self.assertEqual(result['steps'][0]['stderr'],'step failed')
+        self.assertEqual(result['steps'][0]['stdout'],'output-1')
+        self.assertEqual((result['state'],result['command_status']),('failed','incomplete'))
+        self.assertTrue(result['group_restored'])
+        self.assertEqual(self.api.result_reads.count(0),1)
+
+    def test_two_failures_still_dispatch_third(self):
+        self.configure(['1','2','0'])
+        result=self.confirm_sync(self.preview())
+        self.assertEqual(self.sent(),3)
+        self.assertEqual([x['state'] for x in result['steps']],['error','error','completed'])
+        self.assertEqual((result['state'],result['command_status']),('failed','incomplete'))
+
+    def test_eleven_steps_eight_success_three_errors(self):
+        self.configure(['1','0','0','2','0','0','0','3','0','0','0'])
+        result=self.confirm_sync(self.preview())
+        self.assertEqual(self.sent(),11)
+        self.assertEqual(sum(x['state']=='completed' for x in result['steps']),8)
+        self.assertEqual(sum(x['state']=='error' for x in result['steps']),3)
+        self.assertEqual((result['state'],result['command_status']),('failed','incomplete'))
+
+    def test_all_success_remains_completed(self):
+        self.configure(['0','0'])
+        result=self.confirm_sync(self.preview())
+        self.assertEqual((result['state'],result['command_status']),('completed','success'))
+
+    def test_default_remains_fail_fast(self):
+        self.configure(['1','0'],independent=False)
+        result=self.confirm_sync(self.preview())
+        self.assertEqual(self.sent(),1)
+        self.assertEqual(result['state'],'failed')
+
+    def test_mode_changes_binding_and_old_preview_cannot_execute(self):
+        self.configure(['0','0'],independent=False)
+        value=self.preview()
+        self.ctx['plan']['metadata']['execution_mode']='independent_steps'
+        updated=execution.preflight('a'*32,self.config,self.api,self.ctx)
+        self.assertNotEqual(value['preflight']['binding_sha256'],updated['binding_sha256'])
+        result=self.confirm_sync(value)
+        self.assertEqual(result['state'],'blocked');self.assertEqual(self.sent(),0)
+
+    def test_journal_flag_tampering_is_blocked(self):
+        self.configure(['0','0'],independent=False)
+        value=self.preview();value['preflight']['independent_steps']=True;execution.write(value)
+        result=self.confirm_sync(value)
+        self.assertEqual(result['state'],'blocked');self.assertEqual(self.sent(),0)
+
+    def test_unknown_mode_rejected_and_non_boolean_not_enabled(self):
+        self.ctx['plan']['metadata']['execution_mode']='ignore_all_errors'
+        self.assertEqual(self.preview()['state'],'blocked')
+        self.assertFalse(execution.continue_after_step_error({'preflight':{'independent_steps':'true'}}))
+
+    def fault_after_first_error(self, fault):
+        self.configure(['1','0'])
+        original=self.api.call
+        def call(path,method='GET',body=None):
+            result=original(path,method,body)
+            if path.endswith('/link-1/result'):fault()
+            return result
+        self.api.call=call
+        result=self.confirm_sync(self.preview())
+        self.assertEqual(result['state'],'recovery_required',result.get('error'))
+        self.assertEqual(self.sent(),1)
+        return result
+
+    def test_agent_untrusted_still_stops(self):
+        self.fault_after_first_error(lambda:self.api.agent.update(trusted=False))
+
+    def test_stale_heartbeat_still_stops(self):
+        self.fault_after_first_error(lambda:self.api.agent.update(last_seen='2000-01-01T00:00:00Z'))
+
+    def test_executor_change_still_stops(self):
+        self.fault_after_first_error(lambda:self.api.agent.update(executors=[]))
+
+    def test_artifact_change_still_stops(self):
+        self.fault_after_first_error(lambda:(bridge.OUTPUTS/('a'*32)/'scenario_plan.yml').write_text('changed'))
+
+    def test_api_failure_still_stops(self):
+        def fail():raise OSError('offline API unavailable')
+        self.fault_after_first_error(fail)
+
+    def test_command_hash_change_still_stops(self):
+        def tamper():self.api.links[0]['command']=base64.b64encode(b'other').decode()
+        self.fault_after_first_error(tamper)
+
+    def test_link_ownership_change_still_stops(self):
+        def tamper():self.api.links[0]['paw']='other'
+        self.fault_after_first_error(tamper)
+
+    def test_missing_exit_result_is_not_a_skippable_step_error(self):
+        self.configure([None,'0'])
+        result=self.confirm_sync(self.preview())
+        self.assertEqual(result['state'],'recovery_required');self.assertEqual(self.sent(),1)
+
+    def test_missing_operation_still_requires_recovery(self):
+        self.configure(['1','0']);original=self.api.call
+        def call(path,method='GET',body=None):
+            if path.split('?')[0]=='operations/op' and self.api.links:raise HTTPError('fixture',404,'missing',{},None)
+            if path=='operations' and method=='GET' and self.api.links:return []
+            return original(path,method,body)
+        self.api.call=call
+        result=self.confirm_sync(self.preview())
+        self.assertEqual(result['state'],'recovery_required');self.assertLessEqual(self.sent(),1)
+
+
+class ExecutionPolicyTests(unittest.TestCase):
+    setUp=IndependentStepsTests.setUp
+    configure=IndependentStepsTests.configure
+    confirm_sync=IndependentStepsTests.confirm_sync
+    sent=IndependentStepsTests.sent
+    def test_ui_policy_override_survives_revalidation(self):
+        self.configure(['1','0'],independent=False)
+        value=execution.preview('a'*32,self.config,independent_steps=True)
+        self.assertTrue(value['preflight']['independent_steps'])
+        self.assertNotIn('execution_mode',self.ctx['plan']['metadata'])
+        result=self.confirm_sync(value)
+        self.assertEqual(self.sent(),2)
+        self.assertEqual(result['state'],'failed')
+        self.assertTrue(result['group_restored'])
+
+    def test_ui_policy_rejects_string(self):
+        with self.assertRaises(ValueError):execution.preview('a'*32,self.config,independent_steps='true')

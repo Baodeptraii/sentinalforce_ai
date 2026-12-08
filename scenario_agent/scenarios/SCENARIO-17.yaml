@@ -1,6 +1,6 @@
 id: SCENARIO-17
 name: DLL Sideloading – Persistence và Defense Evasion
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part2.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part2.md
 format: scenario_description
 executable: false
 content: '**Kịch bản 17 – DLL Sideloading – Persistence và Defense Evasion**

@@ -87,10 +87,11 @@ def save(path,value):
 
 
 def window_for(record,settings,previous=None):
-    if previous:return previous
+    if previous and previous.get('policy')=='event_window_v3':return previous
     start=timestamp(record.get('confirmed_at') or record['created_at'])
-    end=(datetime.now(timezone.utc) if record.get('state') in ACTIVE else
-         timestamp(record.get('updated_at') or record['created_at']))
+    end=(timestamp(record['execution_ended_at']) if record.get('execution_ended_at') else
+         datetime.now(timezone.utc) if record.get('state') in ACTIVE and record.get('state')!='recovery_required' else
+         timestamp(record.get('finished_at') or record.get('updated_at') or record['created_at']))
     lookback=min(300,max(0,int(settings.get('lookback_seconds',30))))
     skew=min(300,max(0,int(settings.get('clock_skew_seconds',10))))
     grace=min(900,max(0,int(settings.get('ingest_grace_seconds',120))))
@@ -99,7 +100,7 @@ def window_for(record,settings,previous=None):
     last=end+timedelta(seconds=skew)
     oversized=(last-first).total_seconds()>maximum
     # Never silently narrow an execution: refuse oversized windows.
-    return {'start':iso(first),'end':iso(last),'ingest_deadline':iso(last+timedelta(seconds=grace)), 'policy':'event_window_v2',
+    return {'start':iso(first),'end':iso(last),'ingest_deadline':iso(last+timedelta(seconds=grace)), 'policy':'event_window_v3',
             'lookback_seconds':lookback,'clock_skew_seconds':skew,'ingest_grace_seconds':grace,
             'oversized':oversized}
 
@@ -432,6 +433,10 @@ def collect(identifier, connector_factory=wazuh_connector.Connector):
                'last_connector_validation':settings.get('last_validation')}
         save(path/'telemetry_state.json',state)
         events=load(path/'events.json',[])
+        if prior.get('window') and any(prior['window'].get(k)!=window.get(k) for k in ('start','end')):
+            # Requery a corrected window without retaining unrelated cached alerts.
+            save(path/('events-before-window-change-'+str(time.time_ns())+'.json'),events)
+            events=[]
         try:
             if window['oversized']:raise wazuh_connector.ConnectorError('execution_window_over_budget')
             client=connector_factory(settings)
@@ -493,6 +498,7 @@ def collect(identifier, connector_factory=wazuh_connector.Connector):
             events=list(by_id.values())
             if len(events)>maximum:result['truncated']=True;events=events[:maximum]
             state.update(result,identity=identity,status='watching_execution' if not state['execution_terminal'] else 'waiting_ingest' if state['ingest_pending'] else 'complete')
+            if record.get('state')=='recovery_required':state['status']='awaiting_reconcile'
             if events:state['source_states'].update(received_by_wazuh='observed',indexed='observed')
         except wazuh_connector.ConnectorError as error:
             state.update(status='degraded',error={'code':error.code,'http_status':error.status})
@@ -557,7 +563,7 @@ def enqueue(identifier):
                     report=collect(identifier)
                     state=(report or {}).get('collection') or load(path/'telemetry_state.json',{})
                     failures=failures+1 if state.get('error') else 0
-                    if not config().get('enabled') or state.get('status')=='complete':break
+                    if not config().get('enabled') or state.get('status') in ('complete','awaiting_reconcile'):break
                     if failures>=3 or time.monotonic()>=deadline or state.get('window',{}).get('oversized'):break
                     interval=max(3,min(60,int(config().get('poll_interval_seconds',5))))
                     time.sleep(min(60,interval*(2**failures)))
@@ -570,7 +576,7 @@ def enqueue(identifier):
                 try:
                     state=load(path/'telemetry_state.json',{})
                     state['watcher_active']=False
-                    if state.get('status') not in ('complete','degraded'):
+                    if state.get('status') not in ('complete','degraded','awaiting_reconcile'):
                         state.update(status='degraded',error={'code':'collection_budget_exhausted','http_status':None})
                     save(path/'telemetry_state.json',state)
                     latest=scenario_execution.read(identifier)

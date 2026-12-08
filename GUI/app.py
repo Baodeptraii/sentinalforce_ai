@@ -171,6 +171,30 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
+        assessment_match = re.fullmatch(r'/api/soc-assessment/([a-f0-9]{64})(/report\.docx)?', path)
+        if path == '/assessment.js':
+            return self.send((ROOT / 'static' / 'assessment.js').read_bytes(), content_type='application/javascript; charset=utf-8')
+        if path == '/api/soc-assessment/version':
+            from engine.soc_assessment import signature
+            return self.send({'version': signature(ROOT)})
+        screen = re.fullmatch(r'/assessment(?:\.html|/(coverage|attacks|evidence|recommendations|overview))', path)
+        if screen or path == '/api/soc-assessment' or assessment_match:
+            from urllib.parse import parse_qsl
+            from engine.soc_assessment import live, render_html, render_docx, remember, recalled
+            query = {k: v[:64] for k, v in parse_qsl(urlsplit(self.path).query)[:8]}
+            try:
+                assessment = recalled(assessment_match[1]) if assessment_match else live(ROOT)
+                if screen:
+                    return self.send(render_html(assessment, screen[1] or 'overview', query), content_type='text/html; charset=utf-8')
+                if path.endswith('.docx'):
+                    return self.send(render_docx(assessment, query), content_type='application/vnd.openxmlformats-officedocument.wordprocessingml.document', attachment='soc-assessment.docx')
+                return self.send(assessment)
+            except KeyError:
+                return self.send({'error': 'Bản báo cáo đã hết phiên lưu. Mở lại trang tổng quan để lấy bản mới.'}, 409)
+            except (OSError, ValueError, TypeError, AttributeError):
+                return self.send({'error': 'Cần kiểm tra manifest và dữ liệu phiên của đợt đánh giá.'}, 422)
+        if path == '/assessment.css':
+            return self.send((ROOT / 'static' / 'assessment.css').read_bytes(), content_type='text/css; charset=utf-8')
         source_match = re.fullmatch(r'/api/flow/source/([a-z]+)', path)
         if source_match:
             from engine.flow_source import excerpt
@@ -278,7 +302,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 body = target.read_bytes()
             return self.send(body, content_type='application/octet-stream', attachment=job['download_name'] if target.name == 'target_profile.json' else target.name)
-        files = {'/flow-live.js':'flow-live.js', '/report-insights.js':'report-insights.js', '/refinement.css':'refinement.css', '/shell.css':'shell.css', '/shell.js':'shell.js', '/report.html':'report.html', '/report.js':'report.js', '/report.css':'report.css', '/console.js': 'console.js', '/console.css': 'console.css', '/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css',
+        files = {'/flow-live.js':'flow-live.js', '/report-insights.js':'report-insights.js', '/refinement.css':'refinement.css', '/shell.css':'shell.css', '/polish.css':'polish.css', '/shell.js':'shell.js', '/report.html':'report.html', '/report.js':'report.js', '/report.css':'report.css', '/console.js': 'console.js', '/console.css': 'console.css', '/': 'index.html', '/app.js': 'app.js', '/style.css': 'style.css',
                  '/scenario.js': 'scenario.js', '/scenario-execution.js':'scenario-execution.js', '/scenario-core.js': 'scenario-core.js',
                  '/scenario-data.json': 'scenario-data.json', '/flow.js': 'flow.js',
                  '/flow-core.js': 'flow-core.js', '/flow.css': 'flow.css'}
@@ -324,7 +348,7 @@ class Handler(BaseHTTPRequestHandler):
                 if name == 'cancel': return self.send(scenario_bridge.cancel(identifier),202)
                 if name == 'delete': return self.send(scenario_bridge.delete(identifier))
                 if name == 'execute':
-                    return self.send(scenario_actions.execute(identifier, config, start_on_click=data.get('start_on_click') is True))
+                    return self.send(scenario_actions.execute(identifier, config, start_on_click=data.get('start_on_click') is True, independent_steps=data.get('independent_steps')))
             resume = re.fullmatch(r'/api/scenarios/([a-f0-9]{32})/resume', self.path)
             if resume:
                 return self.send(scenario_bridge.start(data, config, resume[1]), 202)
@@ -358,6 +382,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.send({'error': 'Not found'}, 404)
         except (ValueError, KeyError, OSError) as exc:
             return self.send({'error': str(exc)}, 400)
+        except Exception as exc:
+            incident = uuid.uuid4().hex[:12]
+            print('POST request failed: incident=%s type=%s' % (incident, type(exc).__name__), flush=True)
+            return self.send({'error': 'Backend gặp lỗi xử lý. Mã đối chiếu: ' + incident + '. Kiểm tra lịch sử trước khi gửi lại.', 'incident_id': incident}, 500)
 
 
 def main():

@@ -1,6 +1,6 @@
 id: SCENARIO-52
 name: Exfiltration qua Email – Email Forwarding Rule ẩn
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part4.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part4.md
 format: scenario_description
 executable: false
 content: "**Kịch bản 52 – Exfiltration qua Email – Email Forwarding Rule ẩn**\n\n\

@@ -1,6 +1,6 @@
 id: SCENARIO-20
 name: Boot Sector / Bootkit Persistence (UEFI Implant)
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part2.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part2.md
 format: scenario_description
 executable: false
 content: '**Kịch bản 20 – Boot Sector / Bootkit Persistence (UEFI Implant)**

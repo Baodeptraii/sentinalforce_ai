@@ -1,6 +1,6 @@
 id: SCENARIO-34
 name: Process Injection – DLL Injection vào tiến trình hợp lệ
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part3.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part3.md
 format: scenario_description
 executable: false
 content: "**Kịch bản 34 – Process Injection – DLL Injection vào tiến trình hợp lệ**\n\

@@ -18,7 +18,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, HTTPSHandler, ProxyHandler, Request, build_opener
 
-from .runner import API, save
+from .runner import API, save, operation_terminal
 from .lifecycle import Cancelled, check_cancel
 from .network_io import read_limited
 from .web_scope import allowed_pairs, url_allowed
@@ -138,7 +138,7 @@ def preflight(data, config):
         component = 'operation'
         operations = api.call('operations')
         component = 'dữ liệu planner/source/operation'
-        busy = any(op.get('state') not in ('finished', 'out_of_time') and any(x.get('paw') == a['paw'] for x in op.get('host_group', [])) for op in operations)
+        busy = any(not operation_terminal(api, op) and any(x.get('paw') == a['paw'] for x in op.get('host_group', [])) for op in operations)
         ok = any(x['name'] == 'atomic' for x in planners) and any(x['name'] == 'basic' for x in sources)
         check('Operation khảo sát', 'pass' if ok and not busy else 'fail', 'Planner và source sẵn sàng, endpoint không bận.' if ok and not busy else 'Thiếu planner atomic/source basic hoặc endpoint thuộc operation chưa kết thúc.')
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:

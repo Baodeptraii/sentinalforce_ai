@@ -1,6 +1,6 @@
 id: SCENARIO-44
 name: GPO Abuse – Triển khai payload qua Group Policy
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part3.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part3.md
 format: scenario_description
 executable: false
 content: "**Kịch bản 44 – GPO Abuse – Triển khai payload qua Group Policy**\n\n**Giới\

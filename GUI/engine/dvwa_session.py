@@ -13,6 +13,9 @@ from .survey import SameHostRedirect, RedirectScopeError, classify_url_error, no
 from .network_io import read_limited
 
 
+SURVEY_FORM_PAGES = ('login.php', 'security.php')
+
+
 class LoginPage(HTMLParser):
     def __init__(self):
         super().__init__(); self.token = None; self.logout = False; self.selected = None; self.level = None; self.in_security = False; self.links = []; self.forms = []; self.form = None
@@ -23,10 +26,15 @@ class LoginPage(HTMLParser):
             # Values, tokens, cookies and query strings never leave memory.
             self.form = {'method': a.get('method', 'get').upper(), 'action_path': urlsplit(a.get('action', '')).path[:256], 'inputs': [], 'csrf_present': False}
             self.forms.append(self.form)
-        if tag in ('input', 'select', 'textarea') and self.form is not None:
+        if tag in ('input', 'select', 'textarea', 'button') and self.form is not None:
             name = a.get('name', '')[:80]
-            if len(self.form['inputs']) < 40:
-                self.form['inputs'].append({'name': name, 'type': a.get('type', tag)[:30]})
+            if name:
+                if len(self.form['inputs']) < 40:
+                    default_type = {'input': 'text', 'button': 'submit'}.get(tag, tag)
+                    field_type = a.get('type') or default_type
+                    self.form['inputs'].append({'name': name, 'type': field_type[:30]})
+                else:
+                    self.form['inputs_truncated'] = True
             if re.search(r'token|csrf', name, re.I): self.form['csrf_present'] = True
         if tag == 'input' and a.get('name') == 'user_token': self.token = a.get('value')
         if tag == 'a' and urlsplit(a.get('href', '')).path.endswith('/logout.php') or tag == 'a' and a.get('href') == 'logout.php': self.logout = True
@@ -82,8 +90,25 @@ def verify_session(ip, config, deadline=None, survey_modules=False):
             raw = read_limited(response, 262144, deadline)
             text = raw[:262144].decode('utf-8','replace')
             page = LoginPage(); page.feed(text)
-            result['checks'].append({'path':path,'http_status':response.code,'final_path':urlsplit(final).path,'logout_marker':page.logout,'csrf_present':bool(page.token),'security_level_selected':page.level,'body_truncated':len(raw)>262144})
-            return response.code, urlsplit(final).path, page
+            body_truncated = len(raw) > 262144
+            if body_truncated:
+                for page_form in page.forms:
+                    if not page_form['csrf_present']:
+                        page_form['csrf_present'] = None
+            result['checks'].append({'path':path,'http_status':response.code,'final_path':urlsplit(final).path,'logout_marker':page.logout,'csrf_present':bool(page.token),'security_level_selected':page.level,'body_truncated':body_truncated})
+            final_path = urlsplit(final).path
+            if form is None and path in SURVEY_FORM_PAGES:
+                same_page = final_path == p.path + path
+                page_accessible = same_page and 200 <= response.code < 300
+                result.setdefault('page_forms', []).append({
+                    'path': path, 'final_path': final_path, 'http_status': response.code,
+                    'request_method': 'GET', 'accessible': page_accessible,
+                    'authenticated': page_accessible and page.logout,
+                    'forms': page.forms[:8] if page_accessible else [],
+                    'forms_truncated': page_accessible and (body_truncated or len(page.forms) > 8),
+                    'checked_at': now(),
+                })
+            return response.code, final_path, page
     try:
         code, _, login = fetch('login.php')
         if code != 200 or not login.token:
@@ -112,8 +137,12 @@ def verify_session(ip, config, deadline=None, survey_modules=False):
             result['modules_truncated'] = len(candidates) > limit
             for module in candidates[:limit]:
                 code, final, page = fetch(module)
-                result['modules'].append({'path': module, 'http_status': code, 'authenticated': code == 200 and page.logout and final == p.path + module,
-                                          'forms': page.forms[:8], 'forms_truncated': len(page.forms) > 8})
+                accessible = code == 200 and final == p.path + module
+                result['modules'].append({'path': module, 'final_path': final, 'request_method': 'GET',
+                                          'http_status': code, 'accessible': accessible,
+                                          'authenticated': accessible and page.logout,
+                                          'forms': page.forms[:8] if accessible else [],
+                                          'forms_truncated': accessible and (result['checks'][-1]['body_truncated'] or len(page.forms) > 8)})
     except (OSError, ValueError) as exc:
         # Avoid echoing provider text which could contain credentials or session material.
         result['status'] = 'modules_check_failed' if 'modules' in result else 'security_check_failed' if result['session_ready'] else 'check_failed'

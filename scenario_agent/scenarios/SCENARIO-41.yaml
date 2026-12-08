@@ -1,6 +1,6 @@
 id: SCENARIO-41
 name: Lateral Movement qua RDP – Brute Force và Session Hijacking
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part3.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part3.md
 format: scenario_description
 executable: false
 content: "**Kịch bản 41 – Lateral Movement qua RDP – Brute Force và Session Hijacking**\n\

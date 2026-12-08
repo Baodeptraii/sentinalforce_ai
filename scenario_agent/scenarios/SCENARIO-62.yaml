@@ -1,6 +1,6 @@
 id: SCENARIO-62
 name: Trojanized Installer – Giả mạo phần mềm hợp lệ
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part5.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part5.md
 format: scenario_description
 executable: false
 content: "**Kịch bản 62 – Trojanized Installer – Giả mạo phần mềm hợp lệ**\n\n**Giới\

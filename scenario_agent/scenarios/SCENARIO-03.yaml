@@ -1,6 +1,6 @@
 id: SCENARIO-03
 name: Business Email Compromise (BEC) – Wire Transfer Fraud
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part1.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part1.md
 format: scenario_description
 executable: false
 content: '### Kịch bản 03 – Business Email Compromise (BEC) – Wire Transfer Fraud

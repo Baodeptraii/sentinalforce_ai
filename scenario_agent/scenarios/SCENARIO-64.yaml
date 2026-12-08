@@ -1,6 +1,6 @@
 id: SCENARIO-64
 name: APT29 / Midnight Blizzard – Cloud Lateral Movement
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part5.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part5.md
 format: scenario_description
 executable: false
 content: "**Kịch bản 64 – APT29 / Midnight Blizzard – Cloud Lateral Movement**\n\n\

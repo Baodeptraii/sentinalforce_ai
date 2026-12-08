@@ -1,6 +1,6 @@
 id: SCENARIO-02
 name: Phishing AiTM (Adversary-in-the-Middle) Đánh Cắp Session Cookie
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part1.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part1.md
 format: scenario_description
 executable: false
 content: '### Kịch bản 02 – Phishing AiTM (Adversary-in-the-Middle) Đánh Cắp Session

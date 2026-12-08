@@ -1,6 +1,6 @@
 id: SCENARIO-66
 name: Insider Threat – Data Exfiltration trước khi nghỉ việc
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part5.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part5.md
 format: scenario_description
 executable: false
 content: "**Kịch bản 66 – Insider Threat – Data Exfiltration trước khi nghỉ việc**\n\

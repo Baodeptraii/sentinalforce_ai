@@ -2,7 +2,7 @@
   'use strict';
   const el = id => document.getElementById(id);
   const activeStates = ['confirmed','registering','creating_operation','running','stop_requested','recovery_required'];
-  const labels = {ready:'Sẵn sàng để xác nhận',blocked:'Chưa đủ điều kiện thực thi',confirmed:'Đã xác nhận, đang kiểm tra lại',
+  const labels = {ready:'Sẵn sàng để xác nhận',blocked:'Cần xử lý trước khi chạy',confirmed:'Đã xác nhận, đang kiểm tra lại',
     registering:'Đang đăng ký artifact riêng',creating_operation:'Đang tạo operation',running:'Đang thực thi',
     completed:'Các lệnh đã hoàn tất',failed:'Lượt thực thi có lỗi',stop_requested:'Đã yêu cầu dừng',
     stopped:'Đã dừng gửi lệnh mới',recovery_required:'Cần đối soát và phục hồi'};
@@ -18,7 +18,12 @@
       const meta=await (await fetch('/api/meta')).json();
       Object.assign(options,{method:'POST',headers:{'Content-Type':'application/json','X-Survey-Token':meta.token},body:JSON.stringify(body)});
     }
-    const response=await fetch(path,options), result=await response.json();
+    let response;
+    try { response=await fetch(path,options); }
+    catch (_) { throw Error('Mất kết nối với backend. Kiểm tra Console/tunnel và lịch sử thực thi trước khi gửi lại.'); }
+    let result;
+    try { result=await response.json(); }
+    catch (_) { throw Error('Backend trả phản hồi không hợp lệ (HTTP '+response.status+'). Kiểm tra lịch sử thực thi trước khi gửi lại.'); }
     if(!response.ok)throw Error(result.error || 'Không đọc được trạng thái thực thi.');
     return result;
   }
@@ -28,19 +33,46 @@
   }
   function controls() {
     const expired = value?.state === 'ready' && (expiredByServer || Date.now() >= previewExpiresAt());
-    const ready = value?.state === 'ready' && !expired;
+    const policyChanged = value?.state === 'ready' && !!el('execution-independent')?.checked !== !!value?.preflight?.independent_steps;
+    const ready = value?.state === 'ready' && !expired && !policyChanged;
     el('execution-confirm').disabled=busy || !ready || !el('execution-ack').checked || el('execution-target-confirm').value.trim()!==value.target.ip;
     el('execution-stop').hidden=!value || !activeStates.includes(value.state);
     el('execution-stop').disabled=busy || !!value?.stop_requested_at;
     el('execution-reconcile').hidden=!value || !['recovery_required','stop_requested'].includes(value.state);
     el('execution-reconcile').disabled=busy;
     el('execution-confirmation').hidden=!ready;
-    el('execution-refresh-preview').hidden=!expired;
+    el('execution-refresh-preview').hidden=!(expired || policyChanged || (value?.state === 'blocked' && selected));
+    if(policyChanged)el('execution-status').textContent='Tùy chọn đã đổi. Kiểm tra lại trước khi xác nhận.';
     el('execution-refresh-preview').disabled=busy;
     if (expired) {
       el('execution-status').textContent='Bản xem trước đã hết hạn';
       el('execution-message').textContent='Kiểm tra lại điều kiện để tạo bản xem trước mới.';
     }
+  }
+  function renderChecks(record) {
+    const check = record.preflight;
+    const errors = [...(check?.blockers || []), record.error];
+    const messages = [...new Set([...errors, ...(check?.warnings || [])].filter(Boolean))];
+    const technical = el('execution-technical');
+    technical.hidden = !messages.length;
+    el('execution-blockers').textContent = messages.join('\n');
+
+    const issues = el('execution-issues');
+    issues.replaceChildren();
+    const items = window.ScenarioCore.summarizeBlockers(errors);
+    issues.hidden = record.state !== 'blocked';
+    if (issues.hidden) return;
+    const list = node('ul');
+    for (const {text, action, steps} of items.slice(0, 4)) {
+      const item = node('li');
+      item.append(node('strong',text));
+      if (steps.length) item.append(node('small','Bước '+steps.join(', ')));
+      if (action) item.append(node('p',action));
+      list.append(item);
+    }
+    if (items.length) issues.append(list);
+    else issues.append(node('p','Phiên kiểm tra không ghi rõ lý do. Kiểm tra lại hoặc xem chi tiết.'));
+    if (items.length > 4) issues.append(node('p','Xem chi tiết kiểm tra để đối chiếu các mục còn lại.'));
   }
   function render(record) {
     expiredByServer=false;
@@ -77,12 +109,14 @@
       el('execution-progress-fill').style.width = '';
     }
     el('execution-identity').textContent='Mục tiêu: '+record.target.host+' · '+record.target.ip;
-    el('execution-operation').textContent=record.operation_id ? 'Đã tạo phiên thực thi CALDERA' : 'Chưa tạo phiên thực thi';
+    el('execution-operation').textContent=record.operation_id ? 'Đã tạo phiên thực thi CALDERA' : '';
     el('execution-caldera-link').hidden=!record.operation_url;
     if(record.operation_url && /^https?:\/\//.test(record.operation_url))el('execution-caldera-link').href=record.operation_url;
     const check=record.preflight;
+    if (check?.independent_steps) el('execution-status').textContent += ' · Tiếp tục các bước độc lập khi lỗi';
+    if(record.state==='failed' && record.command_status==='incomplete')el('execution-status').textContent='Hoàn tất lượt chạy — có lỗi';
     el('execution-context').textContent='Phạm vi: '+(check?.scope || []).join(', ')+' · Paw: '+(record.target.paw || 'chưa xác định')+' · Execution: '+record.id+(record.operation_id?' · Operation: '+record.operation_id:'')+' · Survey: '+(check?.survey?.survey_run_id || 'chưa có')+' · Khảo sát lúc: '+(check?.survey?.finished_at || 'chưa xác minh')+' · Plan SHA-256: '+record.plan_sha256;
-    el('execution-blockers').textContent=[...(check?.blockers || []),record.error,...(check?.warnings || [])].filter(Boolean).join('\n');
+    renderChecks(record);
     const cmdMap={completed:'Hoàn tất',success:'Hoàn tất',failed:'Thất bại',error:'Lỗi',running:'Đang chạy',not_run:'Chưa chạy',unknown:'Chưa xác minh'};
     const behMap={endpoint_reported:'Endpoint báo cáo',corroborated:'Đã đối chứng',not_evaluated:'Chưa kiểm chứng',unknown:'Chưa kiểm chứng'};
     const detMap={detected:'Đã thấy phát hiện đúng hành vi',no_detection_observed:'Chưa thấy phát hiện đúng hành vi',not_evaluable:'Chưa đủ dữ liệu để kết luận',matched_alert:'Có cảnh báo gắn với phiên',unknown:'Chưa đánh giá'};
@@ -90,11 +124,12 @@
     el('execution-step-list').replaceChildren();
     const stepStateMap={completed:'Hoàn tất',failed:'Thất bại',error:'Lỗi',running:'Đang chạy',pending:'Đang chờ',queued:'Đang chờ',not_run:'Chưa chạy'};
     for(const step of record.steps || []) {
-      const item=node('li',step.index+'. '+step.name+' — '+(stepStateMap[step.state]||step.state)+(step.exit_code!==undefined?' · mã thoát '+step.exit_code:''));
+      const item=node('li',step.name+' — '+(stepStateMap[step.state]||step.state)+(step.exit_code!==undefined?' · mã thoát '+step.exit_code:''));
       const preview=check?.steps?.find(s=>s.index===step.index);
       const validation=record.validation?.steps?.find(s=>s.index===step.index);
-      if(validation)item.append(node('p', 'Kiểm tra: '+({ready:'Sẵn sàng',needs_information:'Cần bổ sung',unsupported:'Chưa hỗ trợ'}[validation.status] || validation.status)),node('p',validation.next_action));
       const detail=node('details');detail.append(node('summary','Nguồn lệnh, tác động và điều kiện'));
+      if(validation)item.append(node('p', 'Kiểm tra: '+({ready:'Sẵn sàng',needs_information:'Cần bổ sung',unsupported:'Chưa hỗ trợ'}[validation.status] || validation.status)));
+      if(validation?.next_action)detail.append(node('p',validation.next_action));
       if(preview) {
         if (preview.runner_evidence) {
           const runner = preview.runner_evidence;
@@ -145,16 +180,17 @@
     if(busy)return;
     const version=++generation;clearTimeout(timer);busy=true;value=null;controls();
     el('execution-step-list').replaceChildren();el('execution-blockers').textContent='';el('execution-operation').textContent='';el('execution-identity').textContent='';
+    el('execution-issues').hidden=true;el('execution-technical').hidden=true;
     el('scenario-execution').hidden=false;el('execution-status').textContent='Đang kiểm tra điều kiện, chưa gửi lệnh';
     el('execution-progress-line').hidden=false;el('execution-progress-fill').className='activity-indicator running';el('execution-progress-fill').style.width='';el('execution-progress-number').textContent='Đang preflight…';
     el('execution-message').textContent='';el('execution-ack').checked=false;el('execution-target-confirm').value='';
     try {
-      const record=await api('/api/scenarios/'+id+'/execute',startOnClick ? {start_on_click:true} : {});
+      const record=await api('/api/scenarios/'+id+'/execute',{start_on_click:startOnClick,independent_steps:!!el('execution-independent')?.checked});
       if(version!==generation)return;
       selected=id;
       toast(record.state==='ready'?'Đã tạo bản xem trước thực thi.':record.state==='blocked'?'Chưa đủ điều kiện thực thi.':'Đã cập nhật trạng thái thực thi.',record.state==='ready'?'good':record.state==='blocked'?'warn':'info');
       render(record);schedule();
-    } catch(error){if(version===generation){el('execution-message').textContent=error.message;el('execution-progress-line').hidden=true;toast(error.message,'bad');}}
+    } catch(error){if(version===generation){el('execution-status').textContent='Không nhận được kết quả kiểm tra điều kiện';el('execution-message').textContent=error.message;el('execution-progress-line').hidden=true;toast(error.message,'bad');}}
     finally{busy=false;controls();}
   }
   async function action(name) {
@@ -239,8 +275,9 @@
     catch(error){el('telemetry-summary').textContent=error.message;toast(error.message,'bad');}
     finally{telemetryLoading=false;btn.disabled=false;btn.textContent=prevText||'Làm mới telemetry';}
   };
+  el('execution-independent').onchange=controls;
   el('execution-target-confirm').oninput=controls;el('execution-ack').onchange=controls;
-  el('execution-refresh-preview').onclick=()=>{if(value?.scenario_job_id) return open(value.scenario_job_id);};
+  el('execution-refresh-preview').onclick=()=>{if(selected) return open(selected);};
   for(const name of ['confirm','stop','reconcile'])el('execution-'+name).onclick=()=>action(name);
   window.addEventListener('pagehide',()=>{clearTimeout(timer);timer=null;clearTimeout(telemetryTimer);telemetryTimer=null;});
   api('/api/telemetry/diagnostic').then(d=>{if(d.http_status===200)el('wazuh-connectivity-status').textContent='Lần kiểm tra kết nối Wazuh gần nhất: '+new Date(d.checked_at).toLocaleString('vi-VN')+' · Chế độ '+({alerts_only:'chỉ có cảnh báo, chưa có log chi tiết',alerts_and_archives:'cảnh báo và log chi tiết'}[d.mode]||d.mode)+' · Đây là snapshot kiểm tra kết nối, không phải kết quả phiên đang xem.';}).catch(()=>{});

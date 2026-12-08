@@ -1,6 +1,6 @@
 id: SCENARIO-29
 name: UAC Bypass – Thực thi đặc quyền cao không hiển thị dialog
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part2.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part2.md
 format: scenario_description
 executable: false
 content: '**Kịch bản 29 – UAC Bypass – Thực thi đặc quyền cao không hiển thị dialog**

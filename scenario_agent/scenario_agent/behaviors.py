@@ -61,6 +61,10 @@ placeholder có ngữ nghĩa khớp đúng đối tượng được yêu cầu v
 hiện trong user_text, coi command đó đáp ứng trực tiếp hành vi; command_quote vẫn
 phải là đoạn nguyên văn chứa placeholder. Không chấp nhận placeholder khi tên
 đối tượng không có trong user_text hoặc inventory.
+Khi nhiều ứng viên cùng đáp ứng một hành vi và cùng technique ID, ưu tiên ứng
+viên có ít placeholder chưa có ngữ nghĩa binding nhất; ứng viên có placeholder
+không nằm trong các ngữ nghĩa đã hỗ trợ (không thể bind từ Survey/config) chỉ
+được chọn khi không còn ứng viên thay thế nào khác cùng hành vi.
 Đối chiếu thêm user_text: nếu phân tích đã bỏ sót hành vi người dùng yêu cầu, ghi
 đoạn nguyên văn bị bỏ sót vào unmodeled_requirements; nếu đầy đủ ghi [].'''
 

@@ -1,6 +1,6 @@
 id: SCENARIO-38
 name: Living-off-the-Land – LOLBins (certutil, mshta, regsvr32)
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part3.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part3.md
 format: scenario_description
 executable: false
 content: "**Kịch bản 38 – Living-off-the-Land – LOLBins (certutil, mshta, regsvr32)**\n\

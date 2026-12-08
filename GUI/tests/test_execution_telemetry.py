@@ -181,6 +181,7 @@ class TelemetryTests(unittest.TestCase):
         self.assertEqual(first,t.window_for(record,self.settings,first))
 
     def test_resume_cursor_never_execution_run(self):
+        (self.root/'executions'/self.record['id']).mkdir(parents=True)
         path=t.directory(self.record['id']);t.save(path/'telemetry_state.json',{'status':'waiting_ingest'})
         with patch.object(t,'enqueue') as enqueue,patch('engine.scenario_execution.run') as run:
             t.initialize();enqueue.assert_called_once_with(self.record['id']);run.assert_not_called()
@@ -250,3 +251,18 @@ class TelemetryTests(unittest.TestCase):
             self.assertEqual(out2['phase'],'done');self.assertEqual(len(out2['events']),1)
 
 if __name__=='__main__':unittest.main()
+
+
+class StableWindowTests(unittest.TestCase):
+    def test_recovery_window_does_not_grow_with_wall_clock(self):
+        record={'state':'recovery_required','created_at':'2026-12-03T17:21:00Z','confirmed_at':'2026-12-03T17:21:11Z','updated_at':'2026-12-03T17:23:00Z'}
+        first=t.window_for(record,{})
+        self.assertEqual(first,t.window_for(record,{}))
+        self.assertEqual(first['end'],'2026-12-03T17:23:10Z')
+        self.assertFalse(first['oversized'])
+
+    def test_reconcile_admin_time_is_not_event_end(self):
+        record={'state':'failed','created_at':'2026-12-03T17:21:00Z','updated_at':'2026-12-04T12:00:00Z','execution_ended_at':'2026-12-03T17:22:59Z'}
+        window=t.window_for(record,{}, {'policy':'event_window_v2','oversized':True})
+        self.assertFalse(window['oversized'])
+        self.assertEqual(window['end'],'2026-12-03T17:23:09Z')

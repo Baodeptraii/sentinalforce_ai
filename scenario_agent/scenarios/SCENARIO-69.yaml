@@ -1,6 +1,6 @@
 id: SCENARIO-69
 name: AI-Assisted Phishing – Deepfake Voice/Video Social Engineering
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part5.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part5.md
 format: scenario_description
 executable: false
 content: "**Kịch bản 69 – AI-Assisted Phishing – Deepfake Voice/Video Social Engineering**\n\

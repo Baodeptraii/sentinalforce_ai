@@ -1,6 +1,6 @@
 id: SCENARIO-60
 name: Wiper Malware – Phá hủy dữ liệu
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part4.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part4.md
 format: scenario_description
 executable: false
 content: "**Kịch bản 60 – Wiper Malware – Phá hủy dữ liệu**\n\n**Giới thiệu chung**\n\

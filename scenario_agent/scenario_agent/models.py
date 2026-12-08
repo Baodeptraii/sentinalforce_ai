@@ -161,7 +161,14 @@ def wire_source_contract(data, schema):
 
 def expand_source_references(draft, mapping):
     result=copy.deepcopy(draft)
-    locations=[result['metadata']['selection']]+result['metadata']['steps']
+    metadata=result.get('metadata')
+    if not isinstance(metadata,dict):
+        raise ValueError('Model draft omitted metadata; source references cannot be expanded')
+    selection=metadata.get('selection')
+    steps=metadata.get('steps')
+    if selection is None or not isinstance(steps,list):
+        raise ValueError('Model draft omitted metadata.selection/metadata.steps; source references cannot be expanded')
+    locations=[selection]+steps
     for location in locations:
         if 'sources' not in location:
             raise ValueError('Model draft omitted sources for ' + ('selection' if location is result['metadata'].get('selection') else 'step ' + str(location.get('step_index'))))

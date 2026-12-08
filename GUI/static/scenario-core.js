@@ -76,7 +76,73 @@
     const base = source.file.split('/').pop().replace(/\.(ya?ml)$/i, '').replace(/[^a-zA-Z0-9_-]/g, '_');
     return { yaml: source.yaml, filename: base + '.sample.yml', steps: source.abilities.length };
   }
-  const exported = { MAX_PROFILE_BYTES, validateProfile, readProfile, filterScenarios, executionMetadata, filterExecution, preview };
+  const phaseLabels = {
+    starting:'Khởi tạo', queued:'Xếp hàng', parse:'Đọc yêu cầu', analyzing:'Đọc yêu cầu',
+    validate_request:'Kiểm tra yêu cầu', retrieve:'Tìm hành vi phù hợp', retrieving:'Tìm hành vi phù hợp',
+    ground_behaviors:'Đối chiếu bằng chứng', grounding:'Đối chiếu bằng chứng',
+    build_plan:'Lập kế hoạch kịch bản', planning:'Lập kế hoạch kịch bản', validate_plan:'Kiểm tra kế hoạch',
+    validating:'Kiểm tra kế hoạch', repairing:'Điều chỉnh kế hoạch', finalize:'Lưu kế hoạch',
+    saving:'Lưu kế hoạch', completed:'Hoàn tất', done:'Hoàn tất'
+  };
+  function scenarioEvent(event) {
+    const stageKey = [event?.phase, event?.node, event?.stage].find(key => Object.hasOwn(phaseLabels, key));
+    const stage = phaseLabels[stageKey];
+    const message = [event?.text, event?.message].find(v => typeof v === 'string' && v.trim())?.trim();
+    const states = {completed:'Đã hoàn tất', error:'Gặp lỗi', failed:'Gặp lỗi',
+      needs_information:'Cần bổ sung thông tin', insufficient_coverage:'Cần rà phạm vi',
+      waiting_service:'Chờ dịch vụ', waiting_quota:'Chờ hạn mức', waiting_budget:'Chờ ngân sách',
+      invalid_plan:'Kế hoạch cần sửa', cancelled:'Đã hủy'};
+    if (!stage && !message) return null;
+    const epoch = Date.parse(event.time || event.timestamp || '');
+    return {stage:stage || '', message:message || (Object.hasOwn(states, event.status) ? states[event.status] : ''),
+      time:Number.isFinite(epoch) ? new Date(epoch).toLocaleTimeString('vi-VN') : ''};
+  }
+
+  function summarizeBlockers(messages) {
+    const grouped = new Map();
+    for (const raw of messages) {
+      if (typeof raw !== 'string' || !raw.trim()) continue;
+      const match = raw.trim().match(/^(?:Plan blocker:\s*)?(?:Bước\s+(\d+):\s*)?(.+)$/s);
+      if (!match) continue;
+      const [, index, cause] = match;
+      let text = cause.trim(), action = '';
+      if (/web origin\/port|origin.*(?:not|chưa).*survey/i.test(text)) {
+        text = 'Hồ sơ khảo sát chưa xác nhận địa chỉ và cổng web.';
+        action = 'Kiểm tra địa chỉ, cổng và hồ sơ khảo sát đang dùng.';
+      } else if (/prerequisite\/nguồn|readiness của plan/i.test(text)) {
+        text = 'Kế hoạch thiếu bằng chứng về điều kiện chạy hoặc nguồn hành vi.';
+        action = 'Mở chi tiết các bước liên quan để xem phần cần bổ sung.';
+      } else if (/has no observed form contract/i.test(text)) {
+        const path = text.match(/Required module\s+(\S+)/i)?.[1];
+        text = path ? 'Hồ sơ khảo sát thiếu thông tin biểu mẫu tại '+path+'.' : 'Hồ sơ khảo sát thiếu thông tin biểu mẫu.';
+        action = 'Đối chiếu thông tin biểu mẫu trong hồ sơ khảo sát.';
+      } else if (/survey quá cũ|snapshot.*(?:hết hạn|stale)/i.test(text)) {
+        text = 'Hồ sơ khảo sát đã quá thời hạn sử dụng.';
+        action = 'Cập nhật hồ sơ khảo sát rồi kiểm tra lại.';
+      } else if (/runner identity|agent stale|(?:sandcat|agent).*(?:offline|không hoạt động)/i.test(text)) {
+        text = 'Hệ thống chưa xác minh được máy hoặc công cụ sẽ thực thi.';
+        action = 'Kiểm tra trạng thái kết nối của máy mục tiêu.';
+      } else if (/^(?:Configure and verify runner environment|Resolve required parameter|Survey session is historical|Manual review source effects|Required privilege is unspecified|No application-attributed web telemetry)/i.test(text)) {
+        const phrases = [
+          [/runner environment|required parameter/i,'Thiếu tham số cho môi trường thực thi.','Mở chi tiết để xem tham số cần bổ sung.'],
+          [/historical/i,'Phiên khảo sát chỉ cung cấp dữ kiện lịch sử.','Kiểm tra thông tin phiên thực thi trong phần chi tiết.'],
+          [/source effects/i,'Cần rà lại tác động và cách dọn dẹp của bước.','Đối chiếu mô tả bước và nguồn hành vi.'],
+          [/privilege/i,'Danh mục chưa ghi rõ quyền cần thiết.','Kiểm tra yêu cầu quyền của bước.'],
+          [/web telemetry/i,'Hồ sơ thiếu dữ liệu giám sát gắn với ứng dụng web.','Kiểm tra nguồn dữ liệu nếu cần đánh giá SOC.']
+        ];
+        for (const [pattern, label, hint] of phrases) {
+          if (pattern.test(text)) { text = label; action = hint; break; }
+        }
+      }
+      const item = grouped.get(text) || {text, action, steps:new Set()};
+      if (index) item.steps.add(Number(index));
+      grouped.set(text, item);
+    }
+    return [...grouped.values()].map(item => ({...item, steps:[...item.steps].sort((a,b) => a-b)}));
+  }
+
+  const exported = { MAX_PROFILE_BYTES, validateProfile, readProfile, filterScenarios, executionMetadata, filterExecution,
+    preview, phaseLabels, scenarioEvent, summarizeBlockers };
   if (typeof module !== 'undefined' && module.exports) module.exports = exported;
   else root.ScenarioCore = exported;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

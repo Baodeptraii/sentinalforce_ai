@@ -1,6 +1,6 @@
 id: SCENARIO-51
 name: Exfiltration qua Cloud Storage (OneDrive/Dropbox/MEGA)
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part4.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part4.md
 format: scenario_description
 executable: false
 content: "**Kịch bản 51 – Exfiltration qua Cloud Storage (OneDrive/Dropbox/MEGA)**\n\

@@ -1,6 +1,6 @@
 id: SCENARIO-04
 name: Callback Phishing (TOAD – Telephone-Oriented Attack Delivery)
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part1.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part1.md
 format: scenario_description
 executable: false
 content: '### Kịch bản 04 – Callback Phishing (TOAD – Telephone-Oriented Attack Delivery)

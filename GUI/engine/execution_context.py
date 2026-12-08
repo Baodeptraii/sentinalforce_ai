@@ -139,7 +139,11 @@ def inspect(root, folder):
     from scenario_agent.survey_input import verify_snapshot
     from scenario_agent.target_evidence import catalog_handles
     plan=yaml.safe_load((folder/'scenario_plan.yml').read_text())
-    validate_contract(root,'plan',plan)
+    contract_plan=copy.deepcopy(plan)
+    execution_mode=contract_plan.get('metadata',{}).pop('execution_mode',None)
+    if execution_mode not in (None,'fail_fast','independent_steps'):
+        raise ValueError('Invalid execution_mode')
+    validate_contract(root,'plan',contract_plan)
     profile=json.loads((folder/'planning_target.json').read_text())
     policy=json.loads((folder/'policy.json').read_text())
     job=json.loads((folder/'job.json').read_text())

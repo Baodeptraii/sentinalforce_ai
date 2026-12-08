@@ -264,7 +264,7 @@ def retrieve(config, request, target, mode='hybrid', limit=8):
                             direct[i] = (command.count('#{') + dependencies, len(command), proof)
                             break
             reserved = sorted(direct, key=lambda i: (direct[i][0], direct[i][1], i))[:3]
-            selected = reserved + [i for i in sorted(ranks, key=lambda i: (-ranks[i], i)) if i not in reserved][:6-len(reserved)]
+            selected = reserved + [i for i in sorted(ranks, key=lambda i: (-ranks[i], i)) if i not in reserved][:10-len(reserved)]
             output['intent_candidates'][behavior['id']] = [
                 {'ability_id': candidates[i]['canonical_id'], 'evidence': direct[i][2]} for i in reserved]
             selected += sorted(explicit - set(selected))

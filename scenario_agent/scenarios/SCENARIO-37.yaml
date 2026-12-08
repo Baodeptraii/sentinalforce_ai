@@ -1,6 +1,6 @@
 id: SCENARIO-37
 name: Timestomping & Log Xóa – Xóa dấu vết tấn công
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part3.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part3.md
 format: scenario_description
 executable: false
 content: "**Kịch bản 37 – Timestomping & Log Xóa – Xóa dấu vết tấn công**\n\n**Giới\

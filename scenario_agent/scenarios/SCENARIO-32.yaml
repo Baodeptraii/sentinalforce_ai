@@ -1,6 +1,6 @@
 id: SCENARIO-32
 name: Browser Credential Theft – Đánh cắp mật khẩu lưu trên trình duyệt
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part3.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part3.md
 format: scenario_description
 executable: false
 content: "**Kịch bản 32 – Browser Credential Theft – Đánh cắp mật khẩu lưu trên trình\

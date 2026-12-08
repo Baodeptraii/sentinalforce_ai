@@ -1,6 +1,8 @@
 # SOC Assessment Platform
 
-Source package for an evidence-grounded survey console and planning-only Scenario Agent.
+Source snapshot of the deployed SOC lab platform: Survey, Scenario planning, guarded execution, telemetry reports, and SOC assessment dashboards.
+
+**Current snapshot: 2026-12-08.** See [deployment status and verification](docs/SYSTEM_SYNC_20261208.md). Older handoffs describe their own dates and may not describe the current deployment.
 
 ## Components
 

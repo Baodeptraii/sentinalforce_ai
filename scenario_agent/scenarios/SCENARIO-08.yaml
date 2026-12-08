@@ -1,6 +1,6 @@
 id: SCENARIO-08
 name: Khai Thác VPN/SSL Gateway (Ivanti/Citrix/Pulse Secure)
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part1.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part1.md
 format: scenario_description
 executable: false
 content: '### Kịch bản 08 – Khai Thác VPN/SSL Gateway (Ivanti/Citrix/Pulse Secure)

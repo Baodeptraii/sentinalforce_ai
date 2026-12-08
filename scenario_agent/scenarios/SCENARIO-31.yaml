@@ -1,6 +1,6 @@
 id: SCENARIO-31
 name: Credential Stuffing / Password Spraying
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part3.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part3.md
 format: scenario_description
 executable: false
 content: "**Kịch bản 31 – Credential Stuffing / Password Spraying**\n\n**Giới thiệu\

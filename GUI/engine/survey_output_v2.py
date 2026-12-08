@@ -8,7 +8,7 @@ import tempfile
 import zipfile
 from pathlib import Path
 from typing import Any, Literal
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 from pydantic import BaseModel, ConfigDict, Field
 from .evidence_refs import resolve
@@ -17,6 +17,8 @@ from .runner import save
 VERSION = '2.0'
 MAX_BYTES = 32_000_000
 MAX_FACTS = 2000
+DVWA_FORM_REVIEW_PATHS = ('login.php', 'security.php')
+DVWA_MODULE_REVIEW_PATHS = ('vulnerabilities/sqli/', 'vulnerabilities/sqli_blind/', 'vulnerabilities/xss_r/')
 EXCLUDED = {'state.json', 'handoff.json', 'source_manifest.json', 'scenario_handoff.json',
             'survey_context.json', 'target_profile_v2.json'}
 SECRET = re.compile(r'(?i)^(password|passwd|cookie|cookies|set-cookie|authorization|api_key|access_token|refresh_token|csrf_token|session_token|session_id|sessionid|phpsessid|client_secret|credentials|credential|secret|token|value|raw_body|body|stdout|stderr|output|command|payload)$')
@@ -133,6 +135,7 @@ def build(root, run_id, job=None):
     request = docs.get('survey_request.json', {})
     report = docs.get('report.json', {})
     facts, gaps, coverage, inventories = [], [], [], []
+    dvwa_reviews = {}
 
     def gap(subject, reason, detail):
         row = {'subject': subject, 'reason': reason, 'detail': detail}
@@ -196,6 +199,18 @@ def build(root, run_id, job=None):
                 if base:
                     u = urlsplit(base)
                     add('web', base, 'application_location', {'base_url': base, 'origin': u.scheme+'://'+u.netloc, 'port': u.port or (443 if u.scheme == 'https' else 80), 'base_path': u.path}, file, prefix+'/authentication/base_url', auth.get('checked_at'))
+                    review = dvwa_reviews.setdefault(base, {})
+                    for i, page in enumerate(auth.get('page_forms', [])):
+                        path = page.get('path')
+                        if path not in DVWA_FORM_REVIEW_PATHS:
+                            continue
+                        add('web', urljoin(base, path), 'web_page_form_metadata', page, file,
+                            prefix+'/authentication/page_forms/'+str(i), page.get('checked_at'))
+                        review.setdefault(path, []).append((page.get('accessible'), page))
+                    for module in auth.get('modules', []):
+                        path = module.get('path')
+                        if path in DVWA_MODULE_REVIEW_PATHS:
+                            review.setdefault(path, []).append((module.get('authenticated'), module))
                 session = {k: auth.get(k) for k in ('session_ready', 'current_security_level', 'status')}
                 session.update(scope='survey_session_only', reverify_before_execution=True, authentication_required=None)
                 add('authentication', base or file, 'survey_session', session, file, prefix+'/authentication', auth.get('checked_at'))
@@ -231,6 +246,17 @@ def build(root, run_id, job=None):
             elif isinstance(value, list):
                 for i, v in enumerate(value): scan(v, pointer+'/'+str(i))
         scan(doc)
+    for base, review in dvwa_reviews.items():
+        for path in (*DVWA_FORM_REVIEW_PATHS, *DVWA_MODULE_REVIEW_PATHS):
+            subject = urljoin(base, path)
+            samples = review.get(path, [])
+            if not samples:
+                gap(subject, 'not_checked', 'No saved page observation for this DVWA review item.')
+                continue
+            if not any(accessible and page.get('forms') and not page.get('forms_truncated')
+                       and not any(form.get('inputs_truncated') for form in page['forms'])
+                       for accessible, page in samples):
+                gap(subject, 'insufficient_evidence', 'Page access or complete form metadata was not established.')
     if profile and '02_endpoint.json' not in docs:
         for key, value in profile.get('os', {}).items():
             add('endpoint', profile.get('id', run_id), 'legacy_os.'+key, value, 'target_profile.json', '/os/'+key,

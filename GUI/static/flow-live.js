@@ -7,11 +7,7 @@
     if (cls) e.className = cls;
     return e;
   };
-  const svgEl = (tag, attrs) => {
-    const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
-    for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, String(v));
-    return e;
-  };
+  const validId = value => typeof value === 'string' && /^[a-f0-9]{32}$/.test(value);
   const unref = tid => { if (tid && typeof tid.unref === 'function') tid.unref(); return tid; };
 
   if (!$('flow-view') || !$('flow-inspector-heading') || !document.querySelector('.flow-inspector')) return;
@@ -80,9 +76,8 @@
   const architecture = n('section', undefined, 'insight-panel flow-architecture');
   architecture.id = 'flow-architecture';
   architecture.setAttribute('aria-labelledby', 'flow-architecture-title');
-  const architectureTitle = n('h2', 'Sơ đồ hoạt động Survey Agent & Scenario Agent');
+  const architectureTitle = n('h2', 'Luồng khảo sát, lập kế hoạch và đánh giá SOC');
   architectureTitle.id = 'flow-architecture-title';
-  const architectureLead = n('p', 'Hiển thị đúng luồng xử lý thực tế: Survey chỉ đọc qua CALDERA/HTTP, Scenario truy xuất RAG từ catalog và dừng trước bước xác nhận thực thi.');
 
   const modeBar = n('div', undefined, 'agent-mode-bar');
   const modeTabs = n('div', undefined, 'agent-mode-tabs');
@@ -122,18 +117,6 @@
   realStatus.setAttribute('aria-live', 'polite');
   realControls.append(surveySel, scenarioSel, syncRealBtn, realStatus);
 
-  function makeArrowSvg(dir) {
-    const svg = svgEl('svg', { viewBox: dir === 'bi' ? '0 0 36 22' : dir === 'loop' ? '0 0 36 22' : '0 0 28 18', class: 'agent-arrow-svg', 'aria-hidden': 'true' });
-    if (dir === 'right') {
-      svg.append(svgEl('path', { d: 'M2 9 H23 M18 4 L24 9 L18 14', fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-    } else if (dir === 'bi') {
-      svg.append(svgEl('path', { d: 'M4 7 H31 M26 3 L32 7 L26 11 M32 15 H5 M10 11 L4 15 L10 19', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-    } else if (dir === 'loop') {
-      svg.append(svgEl('path', { d: 'M6 15 C6 5, 30 5, 30 14 M25 10 L30 15 L34 10', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-    }
-    return svg;
-  }
-
   const SURVEY_NODES = [
     {
       id: 's-input', kind: 'input', kindLabel: 'ĐẦU VÀO',
@@ -144,7 +127,7 @@
       demoOut: 'Yêu cầu khảo sát đã chuẩn hóa'
     },
     {
-      id: 's-precheck', kind: 'gate', kindLabel: 'KIỂM TRA',
+      id: 's-precheck', kind: 'validator', kindLabel: 'Kiểm tra',
       title: 'Kiểm tra kết nối',
       subtitle: 'CALDERA API, Sandcat và khóa endpoint',
       role: 'Xác minh CALDERA đang chạy, có đúng một Sandcat online theo IP và không có operation đang bận.',
@@ -160,12 +143,28 @@
       demoOut: 'Lệnh gọi công cụ hợp lệ'
     },
     {
+      id: 's-scope', kind: 'gate', kindLabel: 'Kiểm soát',
+      title: 'Kiểm tra quyền và phạm vi',
+      subtitle: 'Công cụ, tham số và mục tiêu được phép',
+      role: 'Bộ kiểm tra độc lập xét yêu cầu dùng công cụ theo phạm vi của phiên trước khi thu thập.',
+      demoIn: 'Đề xuất công cụ và phạm vi khảo sát',
+      demoOut: 'Cho phép thu thập hoặc ghi lý do từ chối'
+    },
+    {
       id: 's-tools', kind: 'tool', kindLabel: 'CÔNG CỤ',
       title: 'Thu thập qua công cụ được phép',
       subtitle: 'CALDERA/Sandcat và kiểm tra HTTP chỉ đọc',
       role: 'Chạy script khảo sát Windows qua Sandcat và kiểm tra HTTP/DVWA qua urllib; không dùng WinRM/SSH.',
       demoIn: 'Công cụ thu thập chỉ đọc được phép',
       demoOut: 'Bằng chứng máy chủ và phản hồi web'
+    },
+    {
+      id: 's-feedback', kind: 'loop', kindLabel: 'Lặp có giới hạn',
+      title: 'Khảo sát bổ sung',
+      subtitle: 'Quay lại chọn công cụ nếu còn dữ kiện cần xác minh',
+      role: 'Đối chiếu dữ kiện đã thu được. Mọi lượt bổ sung vẫn đi qua kiểm tra phạm vi và giới hạn của phiên.',
+      demoIn: 'Kết quả thu thập hiện tại',
+      demoOut: 'Chọn thêm công cụ hoặc chuyển sang chuẩn hóa'
     },
     {
       id: 's-validate', kind: 'validator', kindLabel: 'KIỂM TRA',
@@ -221,7 +220,7 @@
     {
       id: 'c-repair', kind: 'loop', kindLabel: 'VÒNG SỬA',
       title: 'Sửa kế hoạch khi lỗi',
-      subtitle: 'Vòng sửa có giới hạn dưới 2 lượt',
+      subtitle: 'Sửa trong giới hạn và kiểm tra lại',
       role: 'Khi kiểm tra phát hiện lỗi cấu trúc hoặc thiếu thông tin, AI nhận lỗi cụ thể để sửa lại có giới hạn.',
       demoIn: 'Lỗi kiểm tra kế hoạch',
       demoOut: 'Phản hồi sửa bản nháp hoặc dừng an toàn'
@@ -233,6 +232,14 @@
       role: 'Xuất scenario_plan.yml với execution_authorized=false; hoàn toàn chưa gửi tới CALDERA.',
       demoIn: 'Kế hoạch đã vượt qua kiểm tra',
       demoOut: 'scenario_plan.yml + plan_sha256'
+    },
+    {
+      id: 'c-preflight', kind: 'validator', kindLabel: 'Kiểm tra',
+      title: 'Kiểm tra trước khi chạy',
+      subtitle: 'Đối chiếu mục tiêu, điều kiện và bản xem trước',
+      role: 'Bản xem trước dùng hồ sơ đã ghim để kiểm tra các điều kiện thực thi. Nếu bị chặn, người vận hành xem nguyên nhân trong màn hình kịch bản.',
+      demoIn: 'Kế hoạch đã kiểm tra và hồ sơ khảo sát',
+      demoOut: 'Bản xem trước sẵn sàng xác nhận hoặc danh sách điều kiện cần xử lý'
     },
     {
       id: 'c-gate', kind: 'gate-sep', kindLabel: 'RANH GIỚI',
@@ -264,8 +271,9 @@
     { id: 's-input', label: 'Survey nhận IP mục tiêu và phạm vi kiểm tra' },
     { id: 's-precheck', label: 'Kiểm tra kết nối CALDERA và Sandcat online' },
     { id: 's-llm', label: 'AI chọn công cụ khảo sát tiếp theo' },
+    { id: 's-scope', label: 'Kiểm tra quyền, tham số và phạm vi của công cụ' },
     { id: 's-tools', label: 'Thu thập dữ liệu máy chủ và HTTP chỉ đọc' },
-    { id: 's-llm', label: 'AI tổng hợp kết quả và chọn bước tiếp hoặc kết thúc' },
+    { id: 's-feedback', label: 'Đối chiếu dữ kiện trước khi chuẩn hóa hồ sơ' },
     { id: 's-validate', label: 'Kiểm tra JSON Schema và giữ trống phần chưa xác minh' },
     { id: 's-snapshot', label: 'Lưu Hồ sơ mục tiêu bất biến' },
     { id: 'c-context', label: 'Scenario nhận yêu cầu và snapshot khảo sát' },
@@ -276,6 +284,7 @@
     { id: 'c-planner', label: 'AI cập nhật bản kế hoạch hợp lệ' },
     { id: 'c-validator', label: 'Xác nhận kế hoạch đạt chuẩn an toàn và phạm vi' },
     { id: 'c-plan', label: 'Lưu kế hoạch sẵn sàng xem xét (chưa thực thi)' },
+    { id: 'c-preflight', label: 'Kiểm tra bản xem trước trước khi yêu cầu xác nhận' },
     { id: 'c-gate', label: 'Dừng chờ người dùng xem trước và xác nhận IP' },
     { id: 'c-caldera', label: 'Thực thi qua CALDERA sau khi có xác nhận' },
     { id: 'c-report', label: 'Thu thập Wazuh và xuất báo cáo đánh giá SOC' }
@@ -285,8 +294,10 @@
     idle: 'Chờ',
     active: 'Đang xử lý',
     done: 'Hoàn tất',
+    retrying: 'Đang thử lại',
     waiting: 'Chờ xác nhận',
     warning: 'Cần chú ý',
+    skipped: 'Bỏ qua',
     error: 'Lỗi / Dừng'
   };
 
@@ -297,7 +308,8 @@
   let realState = {
     surveyJob: null,
     scenarioJob: null,
-    executionRecord: null
+    executionRecord: null,
+    executionReport: null
   };
 
   const nodeButtons = new Map();
@@ -305,24 +317,27 @@
   const nodeMetaLines = new Map();
 
   function makeNodeBtn(def, list) {
-    const btn = n('button', undefined, 'agent-node');
+    const btn = n('button', undefined, 'flow-live-card agent-node');
     btn.type = 'button';
     btn.dataset.nodeId = def.id;
     btn.dataset.kind = def.kind;
     btn.dataset.state = 'idle';
+    btn.setAttribute('aria-controls', 'agent-node-inspector');
     btn.setAttribute('aria-pressed', String(def.id === selectedNodeId));
 
     const top = n('div', undefined, 'agent-node-top');
-    const kindPill = n('span', def.kindLabel, 'agent-node-kind');
     const stPill = n('span', stateLabels.idle, 'agent-node-state');
-    top.append(kindPill, stPill);
+    top.append(n('span', def.kindLabel, 'agent-node-kind'), stPill);
 
     const ttl = n('strong', def.title, 'agent-node-title');
     const sub = n('small', def.subtitle, 'agent-node-sub');
     const meta = n('span', '', 'agent-node-meta');
 
-    btn.append(top, ttl, sub, meta);
-    btn.onclick = () => selectNode(def.id, true);
+    btn.append(ttl, sub, top, meta);
+    btn.onclick = () => {
+      selectNode(def.id, true);
+      if (window.matchMedia?.('(max-width: 1429px)').matches) inspector.focus();
+    };
     btn.onkeydown = (ev) => handleNodeKey(ev, list, def.id);
     nodeButtons.set(def.id, btn);
     nodeStateBadges.set(def.id, stPill);
@@ -330,73 +345,32 @@
     return btn;
   }
 
-  function buildSurveyCard() {
+  function buildAgentCard(title, nodes, phases) {
     const card = n('article', undefined, 'agent-diagram-card');
-    card.dataset.agent = 'survey';
-    const head = n('div', undefined, 'agent-diagram-head');
-    head.append(n('h3', '1. Survey Agent · Khảo sát chỉ đọc'), n('span', 'CALDERA & HTTP chỉ đọc', 'agent-diagram-badge'));
-
-    const lanes = n('div', undefined, 'agent-lane-headers agent-lanes-survey');
-    lanes.append(
-      n('span', 'Đầu vào & kiểm tra', 'agent-lane-tag'),
-      n('span', 'Vòng lặp AI ↔ Công cụ', 'agent-lane-tag'),
-      n('span', 'Xác thực & hồ sơ', 'agent-lane-tag')
-    );
-
-    const canvas = n('div', undefined, 'agent-diagram-canvas agent-grid-survey');
-    canvas.setAttribute('role', 'region');
-    canvas.setAttribute('aria-label', 'Sơ đồ Survey Agent');
-    const edgeSvg = svgEl('svg', { class: 'agent-edge-svg', 'aria-hidden': 'true' });
-    const defs = svgEl('defs');
-    const mk = svgEl('marker', { id: 'arrow-survey', viewBox: '0 0 10 10', refX: '8', refY: '5', markerWidth: '6', markerHeight: '6', orient: 'auto-start-reverse' });
-    mk.append(svgEl('path', { d: 'M 0 1 L 10 5 L 0 9 z', fill: 'currentColor' }));
-    defs.append(mk);
-    edgeSvg.append(defs);
-    canvas.append(edgeSvg);
-
-    for (const def of SURVEY_NODES) canvas.append(makeNodeBtn(def, SURVEY_NODES));
-
-    const legendRow = n('div', undefined, 'agent-loop-strip');
-    const loopTag = n('span', '', 'agent-loop-pill');
-    loopTag.append(makeArrowSvg('bi'), n('span', 'AI chọn công cụ ↔ Thu thập qua Sandcat & HTTP chỉ đọc (không chỉnh sửa mục tiêu)'));
-    legendRow.append(loopTag);
-
-    card.append(head, lanes, canvas, legendRow);
-    return card;
-  }
-
-  function buildScenarioCard() {
-    const card = n('article', undefined, 'agent-diagram-card');
-    card.dataset.agent = 'scenario';
-    const head = n('div', undefined, 'agent-diagram-head');
-    head.append(n('h3', '2. Scenario Agent · Lập kế hoạch & ranh giới thực thi'), n('span', 'RAG + Sửa có giới hạn + Xác nhận tay', 'agent-diagram-badge'));
-
-    const canvas = n('div', undefined, 'agent-diagram-canvas agent-grid-scenario');
-    canvas.setAttribute('role', 'region');
-    canvas.setAttribute('aria-label', 'Sơ đồ Scenario Agent');
-    const edgeSvg = svgEl('svg', { class: 'agent-edge-svg', 'aria-hidden': 'true' });
-    const defs = svgEl('defs');
-    const mk = svgEl('marker', { id: 'arrow-scenario', viewBox: '0 0 10 10', refX: '8', refY: '5', markerWidth: '6', markerHeight: '6', orient: 'auto-start-reverse' });
-    mk.append(svgEl('path', { d: 'M 0 1 L 10 5 L 0 9 z', fill: 'currentColor' }));
-    defs.append(mk);
-    edgeSvg.append(defs);
-    canvas.append(edgeSvg);
-
-    const group1 = n('div', 'GIAI ĐOẠN 1 · LẬP KẾ HOẠCH VÀ KIỂM TRA (CHƯA CHẠM MỤC TIÊU)', 'agent-band-label agent-band-top');
-    const group2 = n('div', 'GIAI ĐOẠN 2 · XEM XÉT, XÁC NHẬN VÀ THỰC THI ĐỘC LẬP', 'agent-band-label agent-band-bottom');
-    canvas.append(group1);
-    for (const def of SCENARIO_NODES.slice(0, 5)) canvas.append(makeNodeBtn(def, SCENARIO_NODES));
-    canvas.append(group2);
-    for (const def of SCENARIO_NODES.slice(5)) canvas.append(makeNodeBtn(def, SCENARIO_NODES));
-
-    const legendRow = n('div', undefined, 'agent-loop-strip');
-    const loopTag = n('span', '', 'agent-loop-pill');
-    loopTag.append(makeArrowSvg('loop'), n('span', 'Vòng lặp sửa có giới hạn: Kiểm tra kế hoạch ↔ AI lập kế hoạch (< 2 lượt)'));
-    const sepTag = n('span', '', 'agent-loop-pill agent-sep-pill');
-    sepTag.append(makeArrowSvg('right'), n('span', 'Tách biệt cứng: Kế hoạch YAML chỉ sẵn sàng xem xét, cần người dùng xác nhận mới thực thi'));
-    legendRow.append(loopTag, sepTag);
-
-    card.append(head, canvas, legendRow);
+    card.append(n('h3', title, 'agent-diagram-title'));
+    for (const [name, ids, routes] of phases) {
+      const phase = n('section', undefined, 'agent-phase');
+      phase.append(n('h4', name));
+      const main = n('ol', undefined, 'agent-phase-main');
+      for (const id of ids) {
+        const item = n('li');
+        item.append(makeNodeBtn(nodes.find(node => node.id === id), nodes));
+        main.append(item);
+      }
+      phase.append(main);
+      if (routes.length) {
+        const branches = n('ul', undefined, 'agent-routes');
+        for (const [condition, route, kind, nodeId] of routes) {
+          const branch = n('li', undefined, 'agent-route');
+          branch.dataset.route = kind;
+          branch.append(n('strong', condition), n('span', route));
+          if (nodeId) branch.append(makeNodeBtn(nodes.find(node => node.id === nodeId), nodes));
+          branches.append(branch);
+        }
+        phase.append(branches);
+      }
+      card.append(phase);
+    }
     return card;
   }
 
@@ -417,93 +391,52 @@
   }
 
   const diagramsWrap = n('div', undefined, 'agent-diagrams-wrap');
-  const surveyCard = buildSurveyCard();
-  const scenarioCard = buildScenarioCard();
-  diagramsWrap.append(surveyCard, scenarioCard);
-
-  const SURVEY_EDGES = [
-    ['s-input', 's-precheck', 'fwd'],
-    ['s-precheck', 's-llm', 'fwd'],
-    ['s-llm', 's-tools', 'bi'],
-    ['s-llm', 's-validate', 'fwd'],
-    ['s-validate', 's-snapshot', 'fwd']
-  ];
-  const SCENARIO_EDGES = [
-    ['c-context', 'c-rag', 'fwd'],
-    ['c-rag', 'c-planner', 'fwd'],
-    ['c-planner', 'c-validator', 'fwd'],
-    ['c-validator', 'c-repair', 'loop'],
-    ['c-repair', 'c-planner', 'loop'],
-    ['c-plan', 'c-gate', 'sep'],
-    ['c-gate', 'c-caldera', 'fwd'],
-    ['c-caldera', 'c-report', 'fwd']
-  ];
-
-  function drawEdgesFor(card, edges, type) {
-    const canvas = card.querySelector('.agent-diagram-canvas');
-    const svg = canvas?.querySelector('.agent-edge-svg');
-    if (!canvas || !svg || canvas.clientWidth === 0) return;
-    const w = canvas.clientWidth, h = canvas.clientHeight;
-    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-    svg.querySelectorAll('.agent-edge-path').forEach(p => p.remove());
-    const box = id => {
-      const b = nodeButtons.get(id);
-      if (!b) return null;
-      return { x: b.offsetLeft, y: b.offsetTop, w: b.offsetWidth, h: b.offsetHeight };
-    };
-    for (const [fromId, toId, kind] of edges) {
-      const a = box(fromId), b = box(toId);
-      if (!a || !b) continue;
-      let d = '';
-      const sameRow = Math.abs(a.y - b.y) < 16;
-      if (sameRow && b.x > a.x) {
-        const x1 = a.x + a.w, y1 = a.y + a.h / 2, x2 = b.x, y2 = b.y + b.h / 2;
-        d = `M ${x1} ${y1} L ${x2} ${y2}`;
-      } else if (Math.abs(a.x - b.x) < 16) {
-        const down = b.y > a.y;
-        const x1 = a.x + a.w / 2, y1 = down ? a.y + a.h : a.y, y2 = down ? b.y : b.y + b.h;
-        d = `M ${x1} ${y1} L ${x1} ${y2}`;
-      } else {
-        const x1 = a.x + a.w / 2, y1 = a.y + (b.y > a.y ? a.h : 0);
-        const x2 = b.x + b.w / 2, y2 = b.y + (b.y > a.y ? 0 : b.h);
-        const cy = (y1 + y2) / 2;
-        d = `M ${x1} ${y1} C ${x1} ${cy}, ${x2} ${cy}, ${x2} ${y2}`;
-      }
-      const path = svgEl('path', {
-        d,
-        class: `agent-edge-path agent-edge-${kind}`,
-        'marker-end': `url(#arrow-${type})`
-      });
-      if (kind === 'bi') path.setAttribute('marker-start', `url(#arrow-${type})`);
-      svg.append(path);
-    }
-  }
-
-  function drawAllEdges() {
-    drawEdgesFor(surveyCard, SURVEY_EDGES, 'survey');
-    drawEdgesFor(scenarioCard, SCENARIO_EDGES, 'scenario');
-  }
+  const surveyCard = buildAgentCard('Survey Agent', SURVEY_NODES, [
+    ['Đầu vào và kiểm tra', ['s-input', 's-precheck'], [
+      ['Đạt', 'Kiểm tra kết nối → Chọn công cụ', 'main'],
+      ['Bị chặn', 'Kiểm tra kết nối → Dừng khảo sát', 'stop']
+    ]],
+    ['Lựa chọn và thu thập', ['s-llm', 's-scope', 's-tools'], [
+      ['Trong phạm vi', 'Kiểm tra quyền → Thu thập', 'main'],
+      ['Ngoài phạm vi', 'Từ chối lượt gọi công cụ', 'stop'],
+      ['Còn dữ kiện', 'Khảo sát bổ sung → Chọn công cụ → Kiểm tra quyền', 'retry', 's-feedback'],
+      ['Kết thúc thu thập', 'Chuyển dữ liệu sang chuẩn hóa', 'main']
+    ]],
+    ['Chuẩn hóa dữ liệu', ['s-validate', 's-snapshot'], []]
+  ]);
+  const scenarioCard = buildAgentCard('Scenario Agent', SCENARIO_NODES, [
+    ['Lập kế hoạch', ['c-context', 'c-rag', 'c-planner', 'c-validator'], [
+      ['Hợp lệ', 'Kiểm tra kế hoạch → Lưu để xem xét', 'main'],
+      ['Cần sửa', 'Điều chỉnh kế hoạch → Kiểm tra lại', 'retry', 'c-repair'],
+      ['Hết lượt sửa', 'Dừng và trả lý do', 'stop']
+    ]],
+    ['Xem xét, xác nhận và theo dõi kết quả', ['c-plan', 'c-preflight', 'c-gate', 'c-caldera', 'c-report'], [
+      ['Đủ điều kiện', 'Bản xem trước → Chờ người dùng xác nhận', 'main'],
+      ['Đã xác nhận', 'Thực thi theo kế hoạch đã duyệt', 'main'],
+      ['Bị chặn hoặc từ chối', 'Dừng trước khi gửi lệnh', 'stop']
+    ]]
+  ]);
+  const surveyHandoff = n('p', 'Hồ sơ mục tiêu + snapshot khảo sát → đầu vào lập kế hoạch', 'agent-handoff');
+  diagramsWrap.append(surveyCard, surveyHandoff, scenarioCard);
 
   const flowViewObs = new MutationObserver(() => {
     if (!$('flow-view').hidden) {
-      drawAllEdges();
       if (currentMode === 'real') loadRealData();
     }
   });
   flowViewObs.observe($('flow-view'), { attributes: true, attributeFilter: ['hidden'] });
-  let ro = null;
-  if (typeof ResizeObserver !== 'undefined') {
-    ro = new ResizeObserver(drawAllEdges);
-    ro.observe(diagramsWrap);
-  }
-  window.addEventListener('resize', drawAllEdges);
 
   const inspector = n('section', undefined, 'agent-inspector');
+  inspector.id = 'agent-node-inspector';
+  inspector.tabIndex = -1;
   inspector.setAttribute('aria-label', 'Chi tiết khối đang chọn');
   const inspHeader = n('div', undefined, 'agent-inspector-head');
   const inspTitle = n('h3', '');
   const inspBadge = n('span', '', 'agent-node-state');
-  inspHeader.append(inspTitle, inspBadge);
+  const inspBack = n('button','Về bước đã chọn','button secondary agent-inspector-back');
+  inspBack.type = 'button';
+  inspBack.onclick = () => nodeButtons.get(selectedNodeId)?.focus();
+  inspHeader.append(inspTitle, inspBadge, inspBack);
   const inspRole = n('p', '', 'agent-inspector-role');
   const inspGrid = n('dl', undefined, 'agent-inspector-dl');
   const inspExpand = n('details', undefined, 'agent-inspector-details');
@@ -514,6 +447,20 @@
 
   const ALL_NODES = [...SURVEY_NODES, ...SCENARIO_NODES];
   const nodeLookup = new Map(ALL_NODES.map(x => [x.id, x]));
+  const surveyStages = {
+    's-input':['queued'], 's-precheck':['preflight'], 's-llm':['model','tool_selected','llm_error'],
+    's-scope':['tool_selected','tool_running','tool_result'],
+    's-tools':['tool_running','tool_result','telemetry'],
+    's-feedback':['model','stopped'], 's-validate':['profile'], 's-snapshot':['stopped']
+  };
+  const scenarioStages = {
+    'c-context':['parse','validate_request'], 'c-rag':['retrieve','ground_behaviors','retrieving','grounding'],
+    'c-planner':['build_plan','planning'], 'c-validator':['validate_plan','validating'],
+    'c-repair':['repair','repairing','retry'], 'c-plan':['finalize','saving','completed','done']
+  };
+  const eventKey = event => event.node || event.phase || event.stage;
+  const formatTime = value => Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString('vi-VN') : '';
+  const duration = value => Number.isFinite(value) && value >= 0 ? value.toFixed(1) + ' giây' : '';
 
   function computeNodeRuntime(id) {
     if (currentMode === 'demo') {
@@ -521,11 +468,12 @@
       const visited = new Set(DEMO_SEQUENCE.slice(0, Math.max(0, demoStepIdx)).map(s => s.id));
       let st = 'idle';
       if (curStep && curStep.id === id) {
-        st = id === 'c-gate' ? 'waiting' : (id === 'c-repair' ? 'warning' : 'active');
+        st = id === 'c-gate' ? 'waiting' : ['c-repair','s-feedback'].includes(id) ? 'retrying' : 'active';
       } else if (visited.has(id)) {
         st = 'done';
       }
       const def = nodeLookup.get(id);
+      if (demoStepIdx === DEMO_SEQUENCE.length - 1) st = 'done';
       return {
         state: st,
         meta: st === 'idle' ? 'Minh họa' : (stateLabels[st] || st),
@@ -538,6 +486,7 @@
     const sj = realState.surveyJob;
     const cj = realState.scenarioJob;
     const ex = realState.executionRecord;
+    const report = realState.executionReport;
     const sEvents = Array.isArray(sj?.events) ? sj.events : [];
     const cEvents = Array.isArray(cj?.events) ? cj.events : [];
 
@@ -548,120 +497,159 @@
 
     if (id.startsWith('s-')) {
       if (!sj) return { state: 'idle', meta: 'Chưa chọn phiên', input: 'Chưa chọn lượt khảo sát', output: '—', events: [] };
-      const done = ['completed', 'completed_with_unknowns', 'partial'].includes(sState);
+      const done = Boolean(sj.profile) && ['completed', 'completed_with_unknowns', 'partial'].includes(sState);
       const failed = ['failed', 'cancelled', 'interrupted'].includes(sState);
       const running = sState === 'running';
-      const dur = sj.finished_at && sj.created_at ? `${Math.max(0, Math.round((Date.parse(sj.finished_at) - Date.parse(sj.created_at)) / 1000))} giây` : (running ? 'Đang chạy' : 'Đã lưu');
+      const events = sEvents.filter(e => surveyStages[id].includes(eventKey(e)));
+      const selectedTool = sEvents.findLast(e => eventKey(e) === 'tool_selected');
+      const scoped = sj.mode === 'ai' && sEvents.some(e => eventKey(e) === 'tool_running');
+      const rejected = sEvents.filter(e => eventKey(e) === 'tool_result' && /: rejected\s*$/i.test(e.text || ''));
+      const extraTurns = Math.max(0, sEvents.filter(e => eventKey(e) === 'model').length - 1);
       const mapStage = {
         's-input': () => ({ state: 'done', input: `${sj.request?.target_ip || 'Mục tiêu'} · ${(sj.request?.survey_scope || []).join(', ') || 'mặc định'}`, output: `Phiên ${(sj.id || '').slice(0, 8)}` }),
         's-precheck': () => ({
-          state: running && sStage === 'preflight' ? 'active' : (failed && !sEvents.length ? 'error' : 'done'),
+          state: running && sStage === 'preflight' ? 'active' : done || sEvents.some(e => ['tool_running','tool_selected'].includes(eventKey(e))) ? 'done' : failed ? 'error' : 'idle',
           input: 'IP mục tiêu và khóa endpoint',
-          output: sj.error && !sEvents.length ? sj.error : 'Đã kiểm tra điều kiện kết nối'
+          output: failed ? 'Xem nhật ký kiểm tra kết nối của phiên.' : done ? 'Đã có hồ sơ khảo sát' : 'Đối chiếu kết nối trước khi thu thập'
         }),
         's-llm': () => ({
-          state: running && ['model', 'tool_selected'].includes(sStage) ? 'active' : (done ? 'done' : (sStage === 'llm_error' || failed ? 'warning' : 'idle')),
-          input: `Chế độ: ${sj.mode === 'ai' ? (sj.model || 'AI') : 'Scripts'} · ${sEvents.length} sự kiện`,
-          output: sj.token_metrics ? `Đã ghi ${sj.token_metrics.requests || 0} lượt gọi` : 'Điều phối thu thập dữ liệu'
+          state: sj.mode !== 'ai' ? 'skipped' : running && ['model','tool_selected'].includes(sStage) ? 'active' : done && selectedTool ? 'done' : sStage === 'llm_error' ? 'warning' : 'idle',
+          input: sj.mode === 'ai' ? (sj.model || 'Chế độ AI') : 'Chế độ script',
+          output: selectedTool?.text || 'Phiên không ghi đề xuất công cụ AI.',
+          rationale: 'Công cụ được chọn từ danh sách cho phép dựa trên dữ kiện còn cần thu thập.'
+        }),
+        's-scope': () => ({
+          state: rejected.length ? 'warning' : scoped ? 'done' : running && sStage === 'tool_selected' ? 'active' : 'idle',
+          input: (sj.request?.survey_scope || []).join(', '),
+          output: rejected.length ? `${rejected.length} lượt gọi bị từ chối` : scoped ? 'Phiên có lượt gọi đã được thực hiện' : 'Phiên không lưu kết quả kiểm tra quyền riêng.',
+          events: rejected.length ? rejected : events
         }),
         's-tools': () => ({
           state: running && ['tool_running', 'tool_result', 'telemetry'].includes(sStage) ? 'active' : (done || sEvents.some(e => String(e.stage || '').startsWith('tool')) ? 'done' : 'idle'),
           input: 'Sandcat PowerShell và HTTP chỉ đọc',
-          output: `${(sj.profile?.services || []).length} dịch vụ đã quan sát`
+          output: Array.isArray(sj.profile?.services) ? `${sj.profile.services.length} mục dịch vụ trong hồ sơ` : 'Xem sự kiện thu thập đã lưu'
+        }),
+        's-feedback': () => ({
+          state: extraTurns ? (running && sStage === 'model' ? 'retrying' : 'done') : 'idle',
+          output: extraTurns ? `${extraTurns} lượt điều phối AI sau lượt đầu` : 'Phiên không ghi lượt điều phối bổ sung.',
+          events: events.filter(e => eventKey(e) === 'stopped' || sEvents.indexOf(e) > sEvents.findIndex(x => eventKey(x) === 'model'))
         }),
         's-validate': () => ({
           state: running && sStage === 'profile' ? 'active' : (done ? 'done' : (failed ? 'error' : 'idle')),
           input: 'Dữ liệu thu thập từ công cụ',
-          output: done ? 'Đã chuẩn hóa Target Profile' : (sj.message || 'Đang chờ xác thực')
+          output: done ? 'Hồ sơ đã chuẩn hóa' : 'Chờ dữ liệu để chuẩn hóa'
         }),
         's-snapshot': () => ({
-          state: done ? 'done' : (failed ? 'warning' : 'idle'),
+          state: done ? (sState === 'partial' ? 'warning' : 'done') : 'idle',
           input: 'Hồ sơ đã xác thực',
-          output: done ? `Đã lưu snapshot lúc ${sj.finished_at ? new Date(sj.finished_at).toLocaleTimeString('vi-VN') : 'hoàn tất'}` : 'Chưa lưu snapshot'
+          output: done ? (sState === 'partial' ? 'Hồ sơ khảo sát một phần' : 'Hồ sơ đã lưu') : 'Chưa lưu hồ sơ',
+          evidence: done && validId(sj.id) ? ['target_profile.json', '/api/jobs/' + sj.id + '/files/target_profile.json'] : null,
+          times: formatTime(sj.finished_at)
         })
       };
-      return { ...mapStage[id](), meta: dur, events: sEvents.slice(-8) };
+      return { events: events.slice(-8), ...mapStage[id]() };
     }
 
-    if (!cj && !ex) return { state: 'idle', meta: 'Chưa chọn phiên', input: 'Chưa chọn lượt sinh kịch bản', output: '—', events: [] };
+    if (!cj) return { state: 'idle', input: 'Chưa chọn lượt sinh kịch bản', events: [] };
     const cDone = cState === 'completed';
     const cFailed = ['error', 'invalid_plan', 'invalid_request', 'cancelled', 'interrupted', 'budget_exceeded'].includes(cState);
     const cWait = ['needs_information', 'insufficient_coverage', 'waiting_quota', 'waiting_budget', 'waiting_service'].includes(cState);
     const cRun = ['running', 'cancelling'].includes(cState);
-    const repairCount = cEvents.filter(e => /repair|retry|sửa/i.test(String(e.phase || e.stage || '') + ' ' + String(e.text || ''))).length;
-    const execState = ex?.execution_state || ex?.state;
-    const scenDur = Number.isFinite(ex?.operations?.scenario_seconds)
-      ? `${ex.operations.scenario_seconds.toFixed(1)} giây`
-      : (cj?.finished_at && cj?.created_at ? `${Math.max(0, Math.round((Date.parse(cj.finished_at) - Date.parse(cj.created_at)) / 1000))} giây` : (cRun ? 'Đang chạy' : 'Đã lưu'));
+    const repairs = cEvents.filter(e => scenarioStages['c-repair'].includes(eventKey(e))
+      || (eventKey(e) === 'validate_plan' && e.next === 'build_plan'));
+    const execState = ex?.state || report?.execution_state;
+    const preflightExpired = execState === 'ready' && Number.isFinite(ex?.preflight?.policy?.preview_ttl_seconds)
+      && Date.now() >= Date.parse(ex.created_at) + ex.preflight.policy.preview_ttl_seconds * 1000;
+    const previewReady = execState === 'ready' && !preflightExpired;
+    const approvedAt = ex?.confirmed_at || report?.operations?.execution_started_at;
+    const approved = Boolean(formatTime(approvedAt));
+    const operation = ex?.operation_id || report?.operation_id;
+    const planHash = ex?.plan_sha256 || report?.plan_sha256;
+    const executionRegistered = Boolean(operation || approved);
 
     const mapScenario = {
       'c-context': () => ({
         state: cj || ex ? 'done' : 'idle',
-        meta: scenDur,
-        input: `Survey ${String(cj?.survey?.survey_run_id || ex?.survey_snapshot?.survey_run_id || '—').slice(0, 8)}`,
+        input: `Survey ${String(cj?.survey?.survey_run_id || report?.survey_snapshot?.survey_run_id || '—')}`,
         output: cj?.input_source === 'survey_v2' ? 'Snapshot survey_v2 đã ghim' : 'Hồ sơ mục tiêu'
       }),
       'c-rag': () => ({
-        state: cRun && ['retrieve', 'ground_behaviors'].includes(cPhase) ? 'active' : (cDone || ex?.scenario_id ? 'done' : (cWait ? 'warning' : 'idle')),
-        meta: cj?.fixed_case ? 'Mẫu đã ghim' : 'E5 + FAISS + BM25',
+        state: cj.fixed_case ? 'skipped' : cRun && scenarioStages['c-rag'].includes(cPhase) ? 'active' : cDone ? 'done' : cWait && scenarioStages['c-rag'].includes(cPhase) ? 'warning' : 'idle',
         input: 'Yêu cầu kiểm thử và catalog ability',
         output: cj?.fixed_case ? `Nhóm cố định ${cj.fixed_case.case_id}` : `${cj?.result?.analyzed_behaviors?.length ?? '—'} hành vi đã đối chiếu`
       }),
       'c-planner': () => ({
-        state: cRun && ['parse', 'validate_request', 'build_plan'].includes(cPhase) ? 'active' : (cDone || ex?.scenario_id ? 'done' : (cFailed ? 'warning' : 'idle')),
-        meta: scenDur,
+        state: cj.fixed_case ? 'skipped' : cRun && scenarioStages['c-planner'].includes(cPhase) ? 'active' : cDone ? 'done' : cFailed && scenarioStages['c-planner'].includes(cPhase) ? 'error' : 'idle',
         input: 'Hành vi đã đối chiếu hồ sơ',
-        output: cj?.result?.steps ? `${cj.result.steps} bước kịch bản` : (cj?.error || 'Soạn kịch bản YAML')
+        output: cj.fixed_case ? 'Dùng mẫu có sẵn' : cj?.result?.steps ? `${cj.result.steps} bước kịch bản` : 'Soạn kế hoạch có cấu trúc'
       }),
       'c-validator': () => ({
-        state: cRun && ['validate_plan', 'finalize'].includes(cPhase) ? 'active' : (cDone || ex?.scenario_id ? 'done' : (cFailed ? 'error' : 'idle')),
-        meta: scenDur,
+        state: cRun && ['validate_plan','validating'].includes(cPhase) ? 'active' : cDone ? 'done' : cFailed && (cPhase === 'validate_plan' || cState === 'invalid_plan') ? 'error' : 'idle',
         input: 'Kế hoạch YAML ứng viên',
         output: cDone ? 'Đạt kiểm tra cấu trúc và an toàn' : (cj?.result?.validation_errors?.[0] || 'Đang chờ')
       }),
       'c-repair': () => ({
-        state: repairCount > 0 ? 'done' : 'idle',
-        meta: repairCount > 0 ? `${repairCount} sự kiện` : 'Không phát sinh',
+        state: repairs.length ? (cRun ? 'retrying' : cFailed ? 'warning' : 'done') : 'idle',
         input: 'Lỗi từ bộ kiểm tra kế hoạch',
-        output: repairCount > 0 ? `Đã ghi ${repairCount} lượt sửa` : 'Không cần sửa lại'
+        output: repairs.length ? `${repairs.length} sự kiện sửa hoặc kiểm tra lại` : 'Phiên không lưu sự kiện sửa kế hoạch.',
+        events: repairs
       }),
       'c-plan': () => ({
-        state: cDone || ex?.plan_sha256 ? 'done' : (cFailed ? 'error' : 'idle'),
-        meta: 'Chưa thực thi',
+        state: cDone || planHash ? 'done' : 'idle',
+        meta: duration(report?.operations?.scenario_seconds),
         input: 'Kế hoạch đã vượt qua kiểm tra',
-        output: (ex?.plan_sha256 || cj?.yaml) ? 'scenario_plan.yml sẵn sàng xem xét' : 'Chưa có kế hoạch hoàn chỉnh'
+        output: planHash ? 'SHA-256 của phiên: ' + planHash : cj?.yaml ? 'Kế hoạch đã lưu để xem xét' : 'Chờ kế hoạch hoàn chỉnh',
+        evidence: validId(cj.id) && (cj.files || []).includes('scenario_plan.yml')
+          ? ['scenario_plan.yml', '/api/scenarios/' + cj.id + '/files/scenario_plan.yml'] : null,
+        times: formatTime(cj.finished_at)
+      }),
+      'c-preflight': () => ({
+        state: execState === 'blocked' ? 'error' : preflightExpired ? 'warning' : previewReady || executionRegistered ? 'done' : 'idle',
+        input: planHash ? 'Kế hoạch đã ghim và hồ sơ khảo sát' : 'Chờ bản xem trước',
+        output: execState === 'blocked'
+          ? (window.ScenarioCore?.summarizeBlockers(ex?.preflight?.blockers || [])[0]?.text || 'Phiên bị chặn trước khi thực thi.')
+          : preflightExpired ? 'Bản xem trước đã hết hạn.' : previewReady ? 'Bản xem trước sẵn sàng xác nhận' : 'Xem điều kiện trong chi tiết kịch bản',
+        times: formatTime(ex?.preflight?.checked_at || report?.operations?.validation_checked_at)
       }),
       'c-gate': () => ({
-        state: ex?.operation_id ? 'done' : (cDone ? 'waiting' : 'idle'),
-        meta: ex?.operation_id ? 'Đã xác nhận' : 'Chờ xác nhận',
-        input: 'Ranh giới tách biệt trước CALDERA',
-        output: ex?.operation_id ? 'Người dùng đã xác nhận thực thi' : 'Chờ kiểm tra và nhập lại IP mục tiêu'
+        state: approved ? 'done' : previewReady ? 'waiting' : 'idle',
+        input: approved || previewReady ? 'Bản xem trước của mục tiêu đã ghim' : 'Chờ bản xem trước hợp lệ',
+        output: approved ? 'Đã ghi thời điểm xác nhận' : 'Người vận hành xác nhận trong màn hình kịch bản.',
+        times: formatTime(approvedAt)
       }),
       'c-caldera': () => ({
         state: ['running', 'confirmed', 'registering', 'creating_operation'].includes(execState) ? 'active'
-          : (['completed', 'stopped'].includes(execState) ? 'done'
-            : (['failed', 'blocked'].includes(execState) ? 'error' : 'idle')),
-        meta: Number.isFinite(ex?.operations?.execution_seconds) ? `${ex.operations.execution_seconds.toFixed(1)} giây` : (execState || 'Chưa chạy'),
-        input: ex?.execution_id ? `Execution ${ex.execution_id.slice(0, 8)}` : 'Chưa tạo execution',
-        output: ex?.operation_id ? `Đã chạy operation ${ex.operation_id.slice(0, 8)}` : 'Chưa thực thi trên CALDERA'
+          : execState === 'completed' && executionRegistered ? 'done'
+            : ['stopped','stop_requested','recovery_required'].includes(execState) ? 'warning'
+              : execState === 'failed' && executionRegistered ? 'error' : 'idle',
+        meta: duration(report?.operations?.execution_seconds),
+        input: ex?.id || report?.execution_id,
+        output: operation ? 'Operation ' + operation : 'Chờ lịch sử thực thi',
+        times: [formatTime(approvedAt), formatTime(report?.operations?.execution_updated_at || ex?.updated_at)].filter(Boolean).join(' → ')
       }),
       'c-report': () => ({
-        state: ex?.collection?.status === 'complete' ? 'done'
-          : (['collecting', 'waiting_ingest', 'watching_execution', 'queued'].includes(ex?.collection?.status) ? 'active'
-            : (ex?.collection?.status === 'degraded' ? 'warning' : 'idle')),
-        meta: ex?.collection?.status === 'complete' ? 'Đã thu thập' : 'Chờ thu thập',
+        state: report?.collection?.status === 'complete' ? 'done'
+          : (['collecting', 'waiting_ingest', 'watching_execution', 'queued'].includes(report?.collection?.status) ? 'active'
+            : (report?.collection?.status === 'degraded' ? 'warning' : 'idle')),
+        meta: duration(report?.operations?.collection_seconds),
         input: 'Bằng chứng thực thi và log Wazuh',
-        output: ex?.behavior_tracking?.evaluation?.summary || 'Mở báo cáo để xem chi tiết'
+        output: report?.behavior_tracking?.evaluation?.summary || (report ? 'Báo cáo thu thập của phiên' : 'Chờ báo cáo khớp với kịch bản'),
+        evidence: validId(report?.execution_id || ex?.id) && (report || operation)
+          ? ['Báo cáo SOC và bằng chứng cảnh báo','/report.html?execution='+(report?.execution_id || ex.id)] : null,
+        times: formatTime(report?.generated_at)
       })
     };
     const info = mapScenario[id]();
-    return {
-      ...info,
-      events: (['c-caldera', 'c-report'].includes(id) ? [] : cEvents).slice(-10)
-    };
+    return { events: cEvents.filter(e => scenarioStages[id]?.includes(eventKey(e))).slice(-10), ...info };
   }
 
   function refreshDiagram() {
+    const pinned = realState.scenarioJob?.survey?.survey_run_id;
+    if (currentMode === 'demo') surveyHandoff.textContent = 'Hồ sơ mục tiêu + snapshot khảo sát → đầu vào lập kế hoạch';
+    else surveyHandoff.textContent = pinned && pinned === realState.surveyJob?.id
+      ? 'Hồ sơ đã ghim cho kịch bản · Survey ' + pinned.slice(0, 8)
+      : pinned ? 'Kịch bản tham chiếu Survey ' + pinned.slice(0, 8) + ' · chọn hồ sơ tương ứng để đối chiếu'
+        : 'Mở kịch bản có mã Survey đã ghim để đối chiếu liên kết hồ sơ.';
     for (const def of ALL_NODES) {
       const rt = computeNodeRuntime(def.id);
       const btn = nodeButtons.get(def.id);
@@ -671,7 +659,7 @@
       btn.dataset.state = rt.state;
       btn.setAttribute('aria-pressed', String(def.id === selectedNodeId));
       pill.textContent = stateLabels[rt.state] || rt.state;
-      meta.textContent = rt.meta || '';
+      meta.textContent = currentMode === 'demo' ? '' : (rt.meta || '');
     }
 
     const def = nodeLookup.get(selectedNodeId) || SURVEY_NODES[0];
@@ -679,33 +667,46 @@
     inspTitle.textContent = def.title;
     inspBadge.textContent = stateLabels[rt.state] || rt.state;
     inspBadge.dataset.state = rt.state;
-    inspRole.textContent = def.role;
+    inspRole.textContent = rt.rationale || def.role;
 
+    const eventTimes = rt.events.map(event => formatTime(event.time || event.timestamp)).filter(Boolean);
+    const savedTimes = rt.times || [...new Set([eventTimes[0],eventTimes.at(-1)].filter(Boolean))].join(' → ');
     inspGrid.replaceChildren();
     for (const [k, v] of [
-      ['Thành phần', def.id.startsWith('s-') ? 'Survey Agent' : 'Scenario Agent'],
-      ['Trạng thái / Thời gian', rt.meta || '—'],
+      ['Thành phần', def.id === 'c-report' ? 'Đánh giá SOC' : def.id.startsWith('s-') ? 'Survey Agent' : 'Scenario Agent'],
+      ['Mã khối', def.id],
+      ['Mốc đã lưu', savedTimes],
+      ['Thời lượng ghi nhận', currentMode === 'real' ? rt.meta : ''],
       ['Đầu vào', rt.input],
       ['Đầu ra', rt.output]
     ]) {
-      inspGrid.append(n('dt', k), n('dd', String(v || '—')));
+      if (v) inspGrid.append(n('dt', k), n('dd', String(v)));
+    }
+    if (rt.evidence) {
+      const link = n('a', rt.evidence[0]), value = n('dd');
+      link.href = rt.evidence[1];
+      value.append(link);
+      inspGrid.append(n('dt', 'Bằng chứng / tệp'), value);
     }
 
     inspExpandBody.replaceChildren();
     if (rt.events.length) {
       const ul = n('ul', undefined, 'agent-event-list');
-      for (const ev of rt.events) {
-        const ts = ev.time ? String(ev.time).slice(0, 19) : '';
-        const st = (ev.phase || ev.stage) ? `[${ev.phase || ev.stage}] ` : '';
-        ul.append(n('li', `${ts ? ts + ' · ' : ''}${st}${ev.text || ev.message || ''}`));
+      for (const ev of rt.events.slice(-10)) {
+        const entry = window.ScenarioCore?.scenarioEvent(ev);
+        const parts = currentMode === 'demo' ? [ev.time, ev.text]
+          : [formatTime(ev.time || ev.timestamp), entry?.stage, entry?.message || ev.text];
+        const next = eventKey(ev) === 'validate_plan' && ev.next === 'build_plan' ? 'Quay lại lập kế hoạch' : '';
+        const line = [...parts, next].filter(Boolean).join(' · ');
+        if (line) ul.append(n('li', line));
       }
-      inspExpandBody.append(ul);
+      if (ul.children.length) inspExpandBody.append(ul);
+      else inspExpandBody.append(n('p','Phiên này không lưu nội dung đọc được cho bước đã chọn.'));
     } else {
       inspExpandBody.append(n('p', currentMode === 'demo'
         ? 'Đang ở chế độ minh họa cục bộ. Chuyển sang "Theo dõi phiên thực tế" để xem nhật ký từng bước đã lưu.'
         : 'Chưa có sự kiện nào được ghi nhận cho khối này ở phiên đang chọn.'));
     }
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(drawAllEdges);
   }
 
   function selectNode(id, announce) {
@@ -728,6 +729,7 @@
       ? `${prefix} · Bước ${demoStepIdx + 1}/${DEMO_SEQUENCE.length}: ${cur.label}`
       : `${prefix} · Minh họa cục bộ, không gọi AI hay tác động máy mục tiêu.`;
     playBtn.textContent = demoTimer !== null ? 'Tạm dừng' : (demoStepIdx >= DEMO_SEQUENCE.length - 1 ? 'Phát lại' : (demoStepIdx < 0 ? 'Phát minh họa' : 'Tiếp tục'));
+    stepBtn.textContent = cur?.id === 'c-gate' ? 'Xem tiếp nhánh đã xác nhận' : 'Bước tiếp';
   }
 
   function stepDemo(autoNext) {
@@ -742,7 +744,10 @@
     }
     selectedNodeId = DEMO_SEQUENCE[demoStepIdx].id;
     refreshDiagram();
-    if (autoNext && demoStepIdx < DEMO_SEQUENCE.length - 1) {
+    if (selectedNodeId === 'c-gate') {
+      stopDemo();
+      updateDemoStatus('Dừng ở điểm xác nhận minh họa');
+    } else if (autoNext && demoStepIdx < DEMO_SEQUENCE.length - 1) {
       demoTimer = unref(setTimeout(() => stepDemo(true), 1500));
       updateDemoStatus('Đang minh họa');
     } else {
@@ -773,13 +778,16 @@
     updateDemoStatus('Đã đặt lại');
   };
 
+  let realGeneration = 0;
   async function loadRealData() {
+    const version = ++realGeneration;
     realStatus.textContent = 'Đang đọc dữ liệu phiên thực tế…';
     try {
       const [jobsRes, scenRes] = await Promise.all([
         fetch('/api/jobs').then(r => r.ok ? r.json() : []).catch(() => []),
         fetch('/api/scenarios').then(r => r.ok ? r.json() : []).catch(() => [])
       ]);
+      if (version !== realGeneration) return;
       const jobs = Array.isArray(jobsRes) ? jobsRes : [];
       const scenarios = Array.isArray(scenRes) ? scenRes : (Array.isArray(scenRes?.items) ? scenRes.items : []);
 
@@ -812,14 +820,27 @@
         targetSurveyId ? fetch('/api/jobs/' + encodeURIComponent(targetSurveyId)).then(r => r.ok ? r.json() : null).catch(() => null) : null,
         targetScenarioId ? fetch('/api/scenarios/' + encodeURIComponent(targetScenarioId)).then(r => r.ok ? r.json() : null).catch(() => null) : null
       ]);
+      if (version !== realGeneration) return;
+      const savedExecution = validId(cj?.execution_id) ? await fetch('/api/executions/' + cj.execution_id)
+        .then(r => r.ok ? r.json() : null).catch(() => null) : null;
+      if (version !== realGeneration) return;
       realState.surveyJob = sj;
       realState.scenarioJob = cj;
-      realState.executionRecord = current;
-      realStatus.textContent = `Đã nạp: Khảo sát ${sj?.id ? String(sj.id).slice(0, 8) : 'chưa có'} · Kịch bản ${cj?.id ? String(cj.id).slice(0, 8) : 'chưa có'}${current ? ' · Thực thi ' + String(current.execution_id || '').slice(0, 8) : ''}.`;
+      realState.executionRecord = cj && savedExecution?.scenario_job_id === cj.id ? savedExecution : null;
+      syncArchitectureReport(current);
+      const loaded = [sj?.id && 'Khảo sát ' + sj.id.slice(0, 8), cj?.id && 'Kịch bản ' + cj.id.slice(0, 8)].filter(Boolean);
+      realStatus.textContent = loaded.join(' · ') || 'Chọn một phiên khảo sát hoặc kịch bản đã lưu.';
       refreshDiagram();
     } catch (error) {
-      realStatus.textContent = error.message || 'Không đọc được dữ liệu thực.';
+      if (version === realGeneration) realStatus.textContent = error.message || 'Không đọc được dữ liệu thực.';
     }
+  }
+
+  function syncArchitectureReport(report) {
+    const selectedJob = realState.scenarioJob;
+    const execution = realState.executionRecord;
+    realState.executionReport = (report && selectedJob && report.scenario_id === selectedJob.id
+      && (!execution || report.execution_id === execution.id)) ? report : null;
   }
 
   surveySel.onchange = loadRealData;
@@ -860,7 +881,9 @@
     recordedStatus,
     recordedList
   );
-  architecture.append(architectureTitle, architectureLead, modeBar, demoControls, realControls, diagramsWrap, inspector, recorded);
+  const workspace = n('div', undefined, 'agent-workspace');
+  workspace.append(diagramsWrap, inspector);
+  architecture.append(architectureTitle, modeBar, demoControls, realControls, workspace, recorded);
   panel.after(architecture);
   recordedStatus.textContent = 'Chọn một phiên để xem mốc đã lưu.';
   setMode('demo');
@@ -897,7 +920,7 @@
 
   function render(r) {
     current = r;
-    realState.executionRecord = r;
+    syncArchitectureReport(r);
     if (currentMode === 'real') refreshDiagram();
     grid.replaceChildren();
     const snap = r.survey_snapshot || {}, op = r.operations || {}, comp = r.expected_reality || {};
@@ -940,6 +963,9 @@
     const version = ++generation;
     if (stream) stream.close();
     stream = null;
+    current = null;
+    syncArchitectureReport(null);
+    if (currentMode === 'real') refreshDiagram();
     grid.replaceChildren();
     detail.replaceChildren();
     recordedList.replaceChildren();
@@ -1008,10 +1034,9 @@
   list();
   const cleanup = () => {
     stopDemo();
+    ++realGeneration;
     observer.disconnect();
     flowViewObs.disconnect();
-    if (ro) { ro.disconnect(); ro = null; }
-    window.removeEventListener('resize', drawAllEdges);
     if (stream) { stream.close(); stream = null; }
   };
   window.addEventListener('pagehide', cleanup);

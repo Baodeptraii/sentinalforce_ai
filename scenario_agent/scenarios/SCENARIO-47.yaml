@@ -1,6 +1,6 @@
 id: SCENARIO-47
 name: Cobalt Strike – HTTPS Beacon C2
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part4.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part4.md
 format: scenario_description
 executable: false
 content: "**Kịch bản 47 – Cobalt Strike – HTTPS Beacon C2**\n\n**Giới thiệu chung**\n\

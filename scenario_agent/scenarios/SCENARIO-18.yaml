@@ -1,6 +1,6 @@
 id: SCENARIO-18
 name: Web Shell – Persistence trên Web Server
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part2.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part2.md
 format: scenario_description
 executable: false
 content: '**Kịch bản 18 – Web Shell – Persistence trên Web Server**

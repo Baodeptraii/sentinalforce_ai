@@ -1,6 +1,6 @@
 id: FC-01
 name: 'LockBit 3.0: Ransomware Full Kill Chain'
-source: source-dataset/NCKH/69 kịch bản/full_attack_campaigns.md
+source: All_in_one/NCKH/69 kịch bản/full_attack_campaigns.md
 format: scenario_description
 executable: false
 content: "# FC-01 – LockBit 3.0: Ransomware Full Kill Chain\n## Chiến dịch Ransomware-as-a-Service\

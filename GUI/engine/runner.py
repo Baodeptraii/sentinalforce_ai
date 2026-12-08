@@ -151,6 +151,21 @@ def parse_result(response):
     return executor, survey
 
 
+def operation_terminal(api, op):
+    """CALDERA cleanup is terminal only when every link has settled."""
+    if op.get('state') in ('finished', 'out_of_time'):
+        return True
+    if op.get('state') != 'cleanup':
+        return False
+    links = api.call('operations/' + op['id'] + '/links')
+    if not isinstance(links, list):
+        raise ValueError('Invalid operation links response')
+    return all(isinstance(link, dict) and (
+        bool(link.get('finish')) or
+        (not link.get('collect') and link.get('status') in (-2, -5))
+    ) for link in links)
+
+
 def run(api, args):
     if not args.paw:
         raise RuntimeError('run requires --paw from the current agents list')
@@ -162,7 +177,7 @@ def run(api, args):
     validate_agent(agent, args)
     operations = api.call('operations')
     for op in operations:
-        if op.get('state') not in ('finished', 'out_of_time') and any(
+        if not operation_terminal(api, op) and any(
                 a.get('paw') == args.paw for a in op.get('host_group', [])):
             raise RuntimeError('Endpoint belongs to another unfinished operation')
     planner = next(p for p in api.call('planners') if p['name'] == 'atomic')

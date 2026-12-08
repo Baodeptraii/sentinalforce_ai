@@ -361,6 +361,15 @@ class Workflow:
             s['next'] = 'build_plan' if s['plan_attempts'] < 2 else 'END'
             if s['next'] == 'END': s['status'] = 'invalid_plan'
             return
+        except KeyError as error:
+            # Provider drafts are not schema-enforced (json_object transport);
+            # a missing required key in the draft is a repairable omission, not
+            # a pipeline crash. Convert to the bounded repair path instead.
+            s['validation_errors'] = ['Plan draft missing required field: ' + str(error)[:400]]
+            s['plan_attempts'] += 1
+            s['next'] = 'build_plan' if s['plan_attempts'] < 2 else 'END'
+            if s['next'] == 'END': s['status'] = 'invalid_plan'
+            return
         if isinstance(getattr(self.llm, 'last_wire_response', None), dict):
             s['raw_generation_response'] = copy.deepcopy(self.llm.last_wire_response)
             s['generation_source_references'] = copy.deepcopy(self.llm.last_source_map)

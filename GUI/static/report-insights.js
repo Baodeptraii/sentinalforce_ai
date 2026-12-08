@@ -21,7 +21,6 @@
     not_evaluable:'Chưa đủ dữ liệu để kết luận', excluded_failed:'Loại trừ: thực thi thất bại',
     excluded_unrun:'Loại trừ: chưa chạy'
   };
-  const outcomeKeys = ['detected','no_detection_observed','not_evaluable'];
   const isCount = value => Number.isSafeInteger(value) && value >= 0;
   const count = value => isCount(value) ? value.toLocaleString('vi-VN') : 'Chưa xác minh';
 
@@ -30,7 +29,7 @@
     chart.replaceChildren(); if (improvements) improvements.replaceChildren();
     if (!e) {
       verdict.replaceChildren(n('p','Báo cáo đã lưu chưa có kết quả đánh giá phát hiện theo bước.'));
-      improvements.append(n('p','Chưa có đề xuất cải thiện trong báo cáo đã lưu.'));
+      if (improvements) improvements.append(n('p','Chưa có đề xuất cải thiện trong báo cáo đã lưu.'));
       return;
     }
     const excludedFailed = isCount(e.excluded_failed) ? e.excluded_failed : null;
@@ -40,8 +39,7 @@
     const targetCount = isCount(e.eligible) ? e.eligible : null;
     const rawEvaluated = isCount(e.evaluated) && targetCount !== null && e.evaluated <= targetCount ? e.evaluated : null;
     const reviewerConfirmed = r.assessment?.reviewer_confirmed === true || r.assessment?.status === 'confirmed' || Boolean(r.assessment_revision?.reviewer);
-    const confirmedCount = reviewerConfirmed ? rawEvaluated : 0;
-    const summary = `Mục tiêu kiểm thử: ${count(targetCount)} · Đã xác nhận: ${reviewerConfirmed ? count(rawEvaluated) : '0'} / ${count(targetCount)}`;
+    const summary = `Mục tiêu kiểm thử: ${count(targetCount)}`;
     const state = targetCount === null ? 'Chưa xác minh số mục tiêu.'
       : targetCount === 0 ? 'Chưa có mục tiêu kiểm thử được khai báo.'
       : !reviewerConfirmed ? 'Chờ người đánh giá xác nhận; đối chiếu bằng chứng từng mục tiêu.'
@@ -49,14 +47,14 @@
       : rawEvaluated === 0 ? 'Chờ xác nhận kết quả; đối chiếu bằng chứng từng mục tiêu.'
       : rawEvaluated < targetCount ? `Đã xác nhận một phần; còn ${count(targetCount - rawEvaluated)} mục tiêu chờ đối chiếu.`
       : 'Đã có kết luận cho toàn bộ mục tiêu kiểm thử.';
-    const action = n('p', state + (revLine ? revLine : ''));
+    const observed = window.SOCAlertMapping?.model(r);
+    const action = n('p', state + revLine);
     action.className = 'evaluation-state';
-    verdict.replaceChildren(n('strong', summary), action,
-      n('p', exclLine));
-    const values = outcomeKeys.map(key => e.distribution?.[key]);
+    verdict.replaceChildren(n('strong', summary), action);
+    if (observed?.matches.length) verdict.append(n('p', `Đã ghi nhận ${observed.matches.length} cảnh báo khớp mã ATT&CK mục tiêu.`));
+    if (excludedFailed > 0 || excludedUnrun > 0) verdict.append(n('p', exclLine));
     const confirmedKeys = ['detected', 'no_detection_observed'];
     const confirmedValues = confirmedKeys.map(key => e.distribution?.[key]);
-    const pending = isCount(e.distribution?.not_evaluable) ? e.distribution.not_evaluable : null;
     const completion = r.expected_reality?.execution_completion || {};
     const completed = isCount(completion.numerator) ? completion.numerator : null;
     const planned = isCount(completion.denominator) ? completion.denominator : null;
@@ -64,11 +62,15 @@
     const metrics = [
       ['Thao tác trong kế hoạch', planned],
       ['Thao tác đã chạy xong', completed],
-      ['Thao tác được đánh giá', isCount(e.eligible) ? e.eligible : null],
-      ['Đã thấy phát hiện đúng', isCount(e.distribution?.detected) ? e.distribution.detected : null],
-      ['Chưa đủ dữ liệu', isCount(e.distribution?.not_evaluable) ? e.distribution.not_evaluable : null],
-      ['Không tính', excludedFailed !== null && excludedUnrun !== null ? excludedFailed + excludedUnrun : null]
+      ['Mục tiêu kiểm thử SOC', targetCount]
     ];
+    if (reviewerConfirmed && rawEvaluated !== null && rawEvaluated > 0) {
+      metrics.push(['Mục tiêu đã có kết luận', rawEvaluated]);
+      metrics.push(['Mục tiêu có phát hiện phù hợp', isCount(e.distribution?.detected) ? e.distribution.detected : null]);
+    }
+    if (excludedFailed > 0 || excludedUnrun > 0) {
+      metrics.push(['Mục tiêu chưa chạy hoặc chạy lỗi', excludedFailed + excludedUnrun]);
+    }
     const metricGrid = n('div', undefined, 'evaluation-metrics');
     for (const [title, value] of metrics) {
       const card = n('div', undefined, 'evaluation-metric');
@@ -76,7 +78,7 @@
       metricGrid.append(card);
     }
     overview.append(metricGrid);
-    if (planned !== null && completed !== null && planned > 0) {
+    if (completed > 0 && planned >= completed) {
       const ring = n('div', undefined, 'completion-ring');
       ring.style.setProperty ? ring.style.setProperty('--ring-value', `${Math.min(100, completed / planned * 100)}%`) : ring.style['--ring-value'] = `${Math.min(100, completed / planned * 100)}%`;
       ring.setAttribute('role', 'img');
@@ -100,14 +102,14 @@
       const socInner = n('div', undefined, 'soc-ring-inner');
       socInner.append(n('strong', `${count(e.distribution.detected)}/${count(confirmed)}`), n('small', 'đã xác nhận'));
       socRing.append(socInner);
-      figure.append(socRing);
+      if (e.distribution.detected > 0) figure.append(socRing);
       const t = n('table'), caption = n('caption','Kết quả các thao tác chính · Đơn vị: thao tác'), header = n('thead'), head = n('tr'), body = n('tbody');
       for (const text of ['Kết quả','Số thao tác']) { const th = n('th',text); th.scope = 'col'; head.append(th); }
       header.append(head); t.append(caption,header,body);
       for (const [i,key] of confirmedKeys.entries()) {
         const value = confirmedValues[i], tr = n('tr'), label = n('th', labels[key]), cell = n('td', count(value));
         label.scope = 'row';
-        if (confirmed) {
+        if (value > 0) {
           const track = n('span', undefined, 'detection-track'), bar = n('span', undefined, 'detection-bar');
           track.setAttribute('aria-hidden','true'); bar.style.width = `${100 * value / confirmed}%`; track.append(bar);
           cell.append(track);
@@ -117,9 +119,7 @@
         tr.append(label,cell); body.append(tr);
       }
       figure.append(t); chart.append(figure);
-    } else chart.append(n('p','Chưa đủ dữ liệu nhất quán để vẽ phân bố.'));
-    if (pending !== null && pending > 0) chart.append(n('p', `Còn ${count(pending)} mục tiêu chờ xác nhận; chưa tính vào tỷ lệ detection.`, 'chart-note'));
-    chart.append(n('p','Tỷ lệ vòng tròn chỉ tính mục tiêu đã được xác nhận. Mục tiêu chưa đủ căn cứ vẫn chờ đối chiếu, không tính là bỏ sót.','chart-note'));
+    }
     if (improvements) {
       if (!e.improvements?.length) {
         const doneAll = isCount(e.eligible) && e.eligible > 0 && e.distribution?.detected === e.eligible;
@@ -200,6 +200,12 @@
         const reason = excluded ? 'Không tính bước này vào mẫu số.' : trace?.reason || item.detection_reason;
         const outcome = n('td', !data.evaluation ? 'Chưa có đánh giá' : item.role !== 'test' ? 'Ngoài phạm vi đánh giá' : labels[outcomeKey] || 'Chưa đủ điều kiện đánh giá');
         const next = n('td', !data.evaluation ? 'Chưa có đánh giá trong báo cáo đã lưu' : item.role !== 'test' ? '—' : reasons[reason] || reason || '—');
+        const mapped = window.SOCAlertMapping?.model(r).techniques.filter(t=>t.steps.some(s=>s.index===item.index)) || [];
+        const observed = mapped.flatMap(t=>t.linked.filter(e=>e.correlation.step_index===item.index));
+        if(observed.length){
+          const ruleIds = [...new Set(observed.map(e=>e.rule.id))].join(', ');
+          next.append(n('p','Cảnh báo khớp ATT&CK đã gắn với bước · Rule '+ruleIds));
+        }
         next.append(details);
         tr.append(label,execution,outcome,next); body.append(tr);
       }
@@ -239,3 +245,176 @@
   window.addEventListener('soc-report', event => render(event.detail));
   if (window.SOCReportSnapshot) render(window.SOCReportSnapshot);
 })();
+
+(function (root) {
+  'use strict';
+  const uniq = a => [...new Set(a)];
+  const ids = a => uniq((Array.isArray(a) ? a : []).filter(x => typeof x === 'string' && /^T\d{4}(\.\d{3})?$/.test(x)));
+  const key = e => JSON.stringify([e.index, e.document_id]);
+  const time = s => typeof s === 'string' ? Date.parse(s) : NaN;
+  function model(report) {
+    const c = report.collection || {}, trusted = c.identity_policy?.verified === true;
+    const fixture = c.fixture === true;
+    // Role classification and command success are separate from observed ATT&CK alerts.
+    const rows = (report.behavior_tracking?.rows || []).filter(x =>
+      !['setup','cleanup'].includes(x.role) && ids(x.techniques).length);
+    const completed = rows.filter(x => x.command_success === true);
+    const executed = rows.filter(x => x.command_success === true ||
+      (x.link_id && Number.isFinite(time(x.started_at))));
+    const targetIds = uniq(executed.flatMap(x => ids(x.techniques))).sort();
+    const start = time(c.window?.start), end = time(c.window?.end);
+    const expectedAgent = c.identity?.id || report.identity?.id;
+    const expectedIp = report.target?.ip;
+    // Count indexed alerts only within the verified report scope. Never promote
+    // host/time or matching ATT&CK metadata to unique step correlation.
+    const alerts = [...new Map((report.evidence || []).filter(e => {
+      const at = time(e.timestamp), corr = e.correlation || {};
+      return trusted && !fixture && !e.test_marker && e.index?.startsWith('wazuh-alerts-') &&
+        e.document_id && e.rule?.id && e.agent?.id && expectedIp && e.agent?.ip === expectedIp &&
+        (!expectedAgent || e.agent.id === expectedAgent) && corr.explicit_conflict !== true &&
+        Number.isFinite(start) && Number.isFinite(end) && at >= start && at <= end;
+    }).map(e => [key(e), e])).values()];
+    const matches = alerts.filter(e => ids(e.rule.mitre_ids).some(id => targetIds.includes(id)));
+    const techniques = targetIds.map(id => {
+      const steps = executed.filter(x => ids(x.techniques).includes(id));
+      const events = matches.filter(e => ids(e.rule.mitre_ids).includes(id));
+      const linked = events.filter(e => e.correlation?.ambiguous === false && steps.some(s =>
+        s.index === e.correlation.step_index && (s.evidence || []).some(ref => key(ref) === key(e))));
+      const linkedKeys = new Set(linked.map(key));
+      const rules = uniq(events.map(e => String(e.rule.id))).map(ruleId => {
+        const refs = events.filter(e => String(e.rule.id) === ruleId);
+        return {id:ruleId, name:refs[0].rule.description || '', count:refs.length, linked:refs.filter(e => linkedKeys.has(key(e))).length, refs};
+      });
+      return {id, steps, events, linked, rules, pending:events.length-linked.length};
+    });
+    const linkedKeys = new Set(techniques.flatMap(t => t.linked.map(key)));
+    const evaluation = report.behavior_tracking?.evaluation || {};
+    const traces = new Map((evaluation.rows || []).map(x => [x.index,x]));
+    // Preserve the stronger verdict only when the stored evaluator supplies
+    // reviewed criteria AND actual uniquely linked alert references.
+    const confirmed = completed.filter(row => {
+      const tr = traces.get(row.index);
+      return row.role === 'test' && !fixture && tr?.status === 'detected' && tr.reason === 'semantic_rule_matched' && tr.criterion &&
+        (tr.evidence || []).some(ref => alerts.some(e => key(e) === key(ref) &&
+          e.correlation?.ambiguous === false && e.correlation.step_index === row.index));
+    });
+    return {version:'observed_attack_alerts_v1', rows, completed, executed, techniques, alerts, matches,
+      ruleCount:uniq(matches.map(e => String(e.rule.id))).length,
+      techniqueCount:techniques.filter(t => t.events.length).length,
+      linkedCount:linkedKeys.size, pendingCount:matches.length-linkedKeys.size,
+      confirmedCount:confirmed.length, trusted, fixture,
+      partial:c.status !== 'complete' || c.truncated === true || c.ingest_pending === true || Boolean(c.error)};
+  }
+  if (typeof module !== 'undefined' && module.exports) module.exports = {model};
+  root.SOCAlertMapping = {model};
+  if (!root.document) return;
+  const n = (tag,text,cls) => {const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
+  const panel = document.getElementById('attack-mapping');
+  if (!panel) return;
+
+  function verificationPipeline(d) {
+    const section = n('section', undefined, 'detection-pipeline');
+    section.append(n('h3', 'Tiến trình đối chiếu theo kỹ thuật'),
+      n('p', 'Theo dõi các kỹ thuật có dấu vết thực thi. Cảnh báo khớp mã, liên kết với bước và kết luận phát hiện theo tiêu chí là các kết quả riêng.', 'muted'));
+    for (const t of d.techniques) {
+      const article = n('article', undefined, 'detection-pipeline-row');
+      const link = n('a', t.id);
+      link.href = 'https://attack.mitre.org/techniques/' + t.id.replace('.', '/') + '/';
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      const title = n('h4');
+      title.append(link);
+      article.append(title, n('p', uniq(t.steps.map(step => step.name).filter(Boolean)).join(' · ') || 'Kỹ thuật mục tiêu', 'muted'));
+      const detection = t.events.length
+        ? [`${t.events.length} cảnh báo khớp mã`, 'complete']
+        : [d.fixture ? 'Dữ liệu minh họa' : !d.trusted ? 'Chờ xác minh nguồn'
+          : d.partial ? 'Đang chờ dữ liệu phiên' : 'Chưa quan sát cảnh báo khớp', 'pending'];
+      const verification = t.pending
+        ? [t.linked.length ? `${t.linked.length}/${t.events.length} đã gắn bước` : 'Chờ đối chiếu với bước', 'pending']
+        : t.linked.length ? ['Đã đối chiếu với bước', 'complete'] : ['Chờ cảnh báo phù hợp', 'idle'];
+      const track = n('ol', undefined, 'detection-pipeline-track');
+      for (const [label, [value,state]] of [
+        ['Ánh xạ ATT&CK', ['Có trong kế hoạch', 'complete']],
+        ['Ghi nhận cảnh báo', detection],
+        ['Xác minh liên kết', verification]
+      ]) {
+        const mark = n('li', undefined, 'detection-pipeline-mark');
+        mark.dataset.state = state;
+        const icon = n('span', {complete:'✓',pending:'◷',idle:'–'}[state], 'detection-pipeline-icon');
+        icon.setAttribute('aria-hidden', 'true');
+        mark.append(icon, n('strong', label), n('small', value));
+        track.append(mark);
+      }
+      article.append(track);
+      if (t.pending) article.append(n('p', 'Đối chiếu định danh tiến trình, marker hoặc mốc thời gian đã lưu.', 'muted'));
+      section.append(article);
+    }
+    return section;
+  }
+
+  function render(report) {
+    const d=model(report);
+    const evidenceOpen = panel.querySelector('.mapping-evidence')?.open || false;
+    const openTechniques = new Set([...panel.querySelectorAll('.mapping-alert-details')]
+      .filter(details => details.open).map(details => details.dataset.technique));
+    panel.replaceChildren(n('h2','Cảnh báo SOC theo mục tiêu ATT&CK'));
+    let title = d.matches.length ? `Wazuh đã phát ${d.matches.length} cảnh báo có mã ATT&CK khớp mục tiêu kiểm thử.`
+      : d.alerts.length ? `Đã nhận ${d.alerts.length} cảnh báo Wazuh; chưa thấy mã ATT&CK khớp mục tiêu trong dữ liệu phiên.`
+      : 'Chưa có cảnh báo Wazuh đủ thông tin để đối chiếu trong báo cáo này.';
+    if(!d.trusted) title='Cần xác minh danh tính nguồn trước khi tổng hợp cảnh báo.';
+    if(d.fixture) title='Dữ liệu mô phỏng — không tính vào kết quả SOC thực tế.';
+    panel.append(n('p',title,'mapping-conclusion'));
+    if(d.partial)panel.append(n('p','Số liệu tạm thời: thu thập chưa hoàn tất hoặc còn giới hạn dữ liệu.','mapping-conclusion'));
+    if(d.confirmedCount)panel.append(n('p',`${d.confirmedCount} hành vi đã có bằng chứng đáp ứng tiêu chí phát hiện.`));
+    if(d.techniques.length)panel.append(verificationPipeline(d));
+    const cards=n('div',undefined,'mapping-metrics');
+    for(const [label,value] of [
+      ['Cảnh báo khớp mã ATT&CK',d.matches.length],
+      ['Rule khớp đã kích hoạt',d.ruleCount],
+      ['Kỹ thuật có cảnh báo khớp',d.techniques.length ? `${d.techniqueCount}/${d.techniques.length}` : '—']
+    ]){const card=n('div');card.append(n('small',label),n('strong',d.trusted&&!d.fixture?String(value):'—'));cards.append(card);}
+    panel.append(cards);
+    const totals=[d.linkedCount ? d.linkedCount+' cảnh báo đã gắn bước' : '',d.pendingCount ? d.pendingCount+' cảnh báo cần đối chiếu bước' : ''].filter(Boolean);
+    if(totals.length)panel.append(n('p',totals.join(' · '),'muted'));
+    const wrap=n('div',undefined,'table-wrap'),table=n('table'),head=n('thead'),hr=n('tr'),body=n('tbody');
+    for(const title of ['Mục tiêu / kỹ thuật kiểm thử','Rule đã cảnh báo','Kết quả quan sát','Đối chiếu tiếp theo'])hr.append(n('th',title));
+    head.append(hr);table.append(head,body);
+    for(const t of d.techniques){
+      const row=n('tr'),target=n('td'),rules=n('td'),result=n('td'),next=n('td');
+      target.append(n('strong',t.id));
+      target.append(n('small',t.steps.map(s=>`Bước ${s.index}: ${s.command_success===true?'lệnh thành công':['error','failed'].includes(s.command_status)?'lệnh lỗi':'đã thực thi'}`).join(' · ')));
+      if(t.steps.some(s=>s.role!=='test'))target.append(n('small','Vai trò chưa phân loại; đối chiếu theo mã ATT&CK đã khai báo.'));
+      for(const name of uniq(t.steps.map(s=>s.name || 'Hành vi kiểm thử')))target.append(n('p',name));
+      for(const r of t.rules){const box=n('div',undefined,'mapping-rule');box.append(n('strong',`${r.id} · ${r.count} cảnh báo`),n('small',r.name));rules.append(box);}
+      if(!t.rules.length)rules.append(n('span','Chưa thấy rule có mã khớp trong dữ liệu đã thu'));
+      const outcome = t.events.length ? 'Có cảnh báo khớp ATT&CK'
+        : d.fixture ? 'Minh họa' : !d.trusted ? 'Chờ xác minh nguồn'
+          : d.partial ? 'Đang chờ hoàn tất thu thập' : 'Chưa quan sát cảnh báo khớp';
+      result.append(n('span',outcome,'mapping-label '+(t.events.length?'candidate':'pending')));
+      if(t.events.length)result.append(n('p',[t.linked.length ? t.linked.length+' đã gắn bước' : '',t.pending ? t.pending+' cần đối chiếu' : ''].filter(Boolean).join(' · ')));
+      if(t.linked.length && t.steps.some(s=>['error','failed'].includes(s.command_status)))result.append(n('p','Có cảnh báo dù lệnh trả lỗi; chưa chứng minh hành vi đã hoàn thành.'));
+      next.append(n('p',t.pending?'Đối chiếu PID/marker và thời điểm với bước thực thi để xác nhận nguồn cảnh báo.':t.events.length?'Đối chiếu nội dung rule với tiêu chí hành vi để kết luận mức phát hiện.':'Kiểm tra nguồn telemetry, nội dung rule và mapping ATT&CK; chưa kết luận SOC bỏ sót.'));
+      if (t.events.length) {
+        const detail = n('details', undefined, 'mapping-alert-details');
+        detail.dataset.technique = t.id;
+        detail.open = openTechniques.has(t.id);
+        detail.append(n('summary', 'Xem bằng chứng cảnh báo'));
+        for (const e of t.events) {
+          const attribution = t.linked.includes(e) ? 'Bước ' + e.correlation.step_index : 'Chờ đối chiếu bước';
+          detail.append(n('p', `${e.timestamp} · Rule ${e.rule.id} · ${attribution} · ${e.index}/${e.document_id}`));
+        }
+        next.append(detail);
+      }
+      row.append(target,rules,result,next);body.append(row);
+    }
+    if(!d.techniques.length){const tr=n('tr'),td=n('td','Chưa có kỹ thuật ATT&CK từ hành vi kiểm thử đã chạy để đối chiếu.');td.colSpan=4;tr.append(td);body.append(tr);}
+    wrap.append(table);
+    const evidence = n('details', undefined, 'mapping-evidence');
+    evidence.open = evidenceOpen;
+    evidence.append(n('summary', 'Bảng đối chiếu và bằng chứng cảnh báo'), wrap,
+      n('p','Một cảnh báo có thể chứa nhiều mã ATT&CK. Tổng của phiên đếm mỗi cảnh báo một lần.','muted'));
+    panel.append(evidence);
+  }
+  root.addEventListener('soc-report',e=>render(e.detail));
+  if(root.SOCReportSnapshot)render(root.SOCReportSnapshot);
+})(typeof window === 'undefined' ? globalThis : window);

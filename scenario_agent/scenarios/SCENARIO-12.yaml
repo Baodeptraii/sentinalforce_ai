@@ -1,6 +1,6 @@
 id: SCENARIO-12
 name: MFA Fatigue / Push Bombing
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part1.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part1.md
 format: scenario_description
 executable: false
 content: '### Kịch bản 12 – MFA Fatigue / Push Bombing

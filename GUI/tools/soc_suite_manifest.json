@@ -1,0 +1,230 @@
+{
+  "schema_version": "soc_suite_v1",
+  "revision": "historical_reference_20261206",
+  "criteria_version": "real_detection_criteria_v1",
+  "as_of": "2026-12-06T23:59:59+07:00",
+  "selection": "Fixed retrospective reference set: EP01–WEB02 and Discovery from the preexisting project reports. One named historical execution per scenario. Coverage is illustrative, not representative of the whole ATT&CK matrix.",
+  "notes": "EP03 1–5 repeated objective; EP03 6 preparation. WEB01 4 control and 7 verifier; WEB02 5 control. Discovery includes all eight objectives, including six previously unclassified. Technique IDs are historical catalog labels and not a fresh taxonomy review.",
+  "cases": [
+    {
+      "label": "EP01",
+      "execution_id": "6e4679b58109476aa2a8ff1f7c26368b",
+      "scenario_id": "49aa00ce4f164ad0b6350fa9cf96fc12",
+      "plan_sha256": "229fe2d4124609dcd11332ca317610aff1e8bcadfdb78e327af3d6d84db466d8",
+      "behaviors": [
+        {
+          "steps": [
+            1
+          ],
+          "techniques": [
+            "T1057"
+          ]
+        },
+        {
+          "steps": [
+            2
+          ],
+          "techniques": [
+            "T1007"
+          ]
+        },
+        {
+          "steps": [
+            3
+          ],
+          "techniques": [
+            "T1082"
+          ]
+        },
+        {
+          "steps": [
+            4
+          ],
+          "techniques": [
+            "T1087.001"
+          ]
+        },
+        {
+          "steps": [
+            5
+          ],
+          "techniques": [
+            "T1135"
+          ]
+        },
+        {
+          "steps": [
+            6
+          ],
+          "techniques": [
+            "T1049"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "EP02",
+      "execution_id": "67b43052bed549f59c34b1e4084587dc",
+      "scenario_id": "768e87febfef403da116622545c3992e",
+      "plan_sha256": "65ea79d843277e7156646247fd7fc5d9659b8a6a621e8899a31da7fcec68423a",
+      "behaviors": [
+        {
+          "steps": [
+            3
+          ],
+          "techniques": [
+            "T1565.001"
+          ]
+        },
+        {
+          "steps": [
+            4
+          ],
+          "techniques": [
+            "T1565.001"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "EP03",
+      "execution_id": "f7c3cee13432480299e2d37471bfff43",
+      "scenario_id": "86216be7a0704193b47e34e49f337108",
+      "plan_sha256": "fdae8952ce7a8423cc5be014a3adaca405cb66712a21d6dd4dc6155166521665",
+      "behaviors": [
+        {
+          "steps": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "techniques": [
+            "T1071.001"
+          ]
+        },
+        {
+          "steps": [
+            7
+          ],
+          "techniques": [
+            "T1041"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "WEB01",
+      "execution_id": "3073f1feec034c979861c8f283539f64",
+      "scenario_id": "c4a1905c8c2342ec924311b3e28581cc",
+      "plan_sha256": "7df952b278a136de03d5bcd202be2acc2d2503eb9ecbfc00a9d46715df887176",
+      "behaviors": [
+        {
+          "steps": [
+            5
+          ],
+          "techniques": [
+            "T1190"
+          ]
+        },
+        {
+          "steps": [
+            6
+          ],
+          "techniques": [
+            "T1059.007"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "WEB02",
+      "execution_id": "9e33bbc8ec104cba9642000dbebb1bf9",
+      "scenario_id": "369c7108d59d45ca96596b5878daac8d",
+      "plan_sha256": "2294f3566c86a80e68932e9d5408d407dc4df081440d9ef9e461603888e89893",
+      "behaviors": [
+        {
+          "steps": [
+            4
+          ],
+          "techniques": [
+            "T1110.001"
+          ]
+        }
+      ]
+    },
+    {
+      "label": "DISC",
+      "execution_id": "fbb6a8119b7e488d93ce96a03969bc2c",
+      "scenario_id": "21a00c38975942509f04e4f30fa8563f",
+      "plan_sha256": "f36c18a0d9bf03d93b82543d26e3ac827d9824921282865d44db64f31654298e",
+      "behaviors": [
+        {
+          "steps": [
+            1
+          ],
+          "techniques": [
+            "T1082"
+          ]
+        },
+        {
+          "steps": [
+            2
+          ],
+          "techniques": [
+            "T1057"
+          ]
+        },
+        {
+          "steps": [
+            3
+          ],
+          "techniques": [
+            "T1016"
+          ]
+        },
+        {
+          "steps": [
+            4
+          ],
+          "techniques": [
+            "T1087.001"
+          ]
+        },
+        {
+          "steps": [
+            5
+          ],
+          "techniques": [
+            "T1049"
+          ]
+        },
+        {
+          "steps": [
+            6
+          ],
+          "techniques": [
+            "T1018"
+          ]
+        },
+        {
+          "steps": [
+            7
+          ],
+          "techniques": [
+            "T1518"
+          ]
+        },
+        {
+          "steps": [
+            8
+          ],
+          "techniques": [
+            "T1518.001"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 id: SCENARIO-42
 name: PsExec / SMB Lateral Movement
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part3.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part3.md
 format: scenario_description
 executable: false
 content: "**Kịch bản 42 – PsExec / SMB Lateral Movement**\n\n**Giới thiệu chung**\n\

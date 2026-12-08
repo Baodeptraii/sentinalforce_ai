@@ -1,6 +1,6 @@
 id: SCENARIO-61
 name: SEO Poisoning / Malvertising dẫn đến Malware Download
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part5.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part5.md
 format: scenario_description
 executable: false
 content: "**Kịch bản 61 – SEO Poisoning / Malvertising dẫn đến Malware Download**\n\

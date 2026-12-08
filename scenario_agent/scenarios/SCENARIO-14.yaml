@@ -1,6 +1,6 @@
 id: SCENARIO-14
 name: PowerShell Fileless Malware – Thực Thi Hoàn Toàn Trong Bộ Nhớ
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part1.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part1.md
 format: scenario_description
 executable: false
 content: '### Kịch bản 14 – PowerShell Fileless Malware – Thực Thi Hoàn Toàn Trong

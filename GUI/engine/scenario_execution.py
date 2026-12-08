@@ -19,7 +19,7 @@ from . import scenario_bridge as bridge
 from .execution_context import is_inventory_command, is_reviewed_inventory, is_reviewed_fixed, fixed_case_for_steps, REVIEWED_INVENTORY
 from .runtime_fixed_cases import CASE_SCOPE
 from .survey import api_for, now
-from .runner import save
+from .runner import save, operation_terminal
 from .lifecycle import InstanceLock, pending_recovery, endpoint_activity_path, endpoint_runner_path
 from .llm import redact
 
@@ -390,7 +390,7 @@ def reconcile_finished_sessions(target_ip, config):
                 api = api_for(config)
                 op = get_execution_operation(api, value)
                 ensure_members(value, op)
-                if op['state'] not in ('finished', 'out_of_time'):
+                if not operation_terminal(api, op):
                     continue
                 links = api.call('operations/'+op['id']+'/links')
                 validate_links(value, links)
@@ -536,6 +536,10 @@ def preflight(identifier,config,api=None,context=None,exclude=None):
                 errors.append('Receiver demo chưa sẵn sàng: '+probe)
     if not any(ipaddress.ip_address(target) in ipaddress.ip_network(n) for n in config['allowed_networks']):errors.append('Target ngoài allowlist.')
     meta=plan['metadata']
+    execution_mode = meta.get('execution_mode')
+    independent_steps = execution_mode == 'independent_steps'
+    if execution_mode not in (None, 'fail_fast', 'independent_steps'):
+        errors.append('execution_mode không hợp lệ.')
     if not ctx['evidence'].get('verified'):errors.append('Thiếu evidence integrity Survey v2.')
     else:
         try:
@@ -556,7 +560,7 @@ def preflight(identifier,config,api=None,context=None,exclude=None):
             heartbeat_current = -60 <= age(agent['last_seen']) <= rules['agent_max_age_seconds']
             if not heartbeat_current:errors.append('Heartbeat Sandcat quá cũ.')
         except (ValueError,KeyError):errors.append('Thiếu heartbeat hợp lệ.')
-        busy=[op['id'] for op in operations(api) if op['state'] not in ('finished','out_of_time') and (op.get('group') in ('',None,agent.get('group')) or any(a['paw']==agent['paw'] for a in op.get('host_group',[])))]
+        busy=[op['id'] for op in operations(api) if not operation_terminal(api, op) and (op.get('group') in ('',None,agent.get('group')) or any(a['paw']==agent['paw'] for a in op.get('host_group',[])))]
         if busy:errors.append('Paw đang thuộc operation chưa kết thúc: '+', '.join(busy))
     planners=api.call('planners?include=id&include=name')
     planners=[p for p in planners if p['name']=='atomic']
@@ -710,17 +714,21 @@ def preflight(identifier,config,api=None,context=None,exclude=None):
     if open_policy:warnings.append('Chính sách thực thi MỞ: mọi ability trong kho được phép chạy theo plan đã xác nhận — bao gồm cả ability tác động cao (dump credential, tắt Defender…). Toàn bộ 실행 nằm trên target lab đã ủy quyền.')
     warnings.append('Telemetry/detection chưa xác minh; operation finished không chứng minh SOC phát hiện hay hành vi đã xảy ra.')
     target_info={'id':profile['id'],'ip':target,'host':profile.get('os',{}).get('hostname'),'paw':agent['paw'] if agent else None}
-    binding={'plan':sha(plan),'artifacts':ctx['artifacts'],'target':target_info,'scope':scope,'steps':rows,'policy':rules,'planner':planner,'adapter_sha256':sha({name:hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest() for name in ('scenario_execution.py','execution_context.py','execution_contracts.py','file_lifecycle.py','scenario_workspace.py')})}
+    binding={'independent_steps':independent_steps,'plan':sha(plan),'artifacts':ctx['artifacts'],'target':target_info,'scope':scope,'steps':rows,'policy':rules,'planner':planner,'adapter_sha256':sha({name:hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest() for name in ('scenario_execution.py','execution_context.py','execution_contracts.py','file_lifecycle.py','scenario_workspace.py')})}
     return clean({'schema_version':VERSION,'ready':not errors,'checked_at':now(),'duration_seconds':round(time.monotonic()-started,3),'target':target_info,'scope':scope,
         'plan_sha256':next((x['sha256'] for x in ctx['artifacts'] if x['file']=='scenario_plan.yml'),sha(plan)),
-        'binding_sha256':sha(binding),'survey':ctx['evidence'],'artifacts':ctx['artifacts'],'steps':rows,
+        'independent_steps':independent_steps,'binding_sha256':sha(binding),'survey':ctx['evidence'],'artifacts':ctx['artifacts'],'steps':rows,
         'planner':planner,'source_mode':'private_empty_no_inherited_facts','blockers':list(dict.fromkeys(errors)),
         'warnings':warnings,'policy':rules,'detection':'unknown','behavior_evidence':'not_evaluated',
         'fixed_case':'FILE-06' if file_case else plan_case,'receiver':({'origin':receiver['origin'],'beacon_path':receiver['beacon_path'],'exfil_path':receiver['exfil_path'],'checked_at':now()} if receiver else None)})
 
 
-def preview(identifier,config,*,start_on_click=False):
-    ctx=context_for(identifier,config)
+def preview(identifier,config,*,start_on_click=False,allow_library=False,independent_steps=None):
+    ctx=context_for(identifier,config,allow_library=allow_library)
+    if independent_steps is not None:
+        if type(independent_steps) is not bool:raise ValueError('independent_steps must be boolean')
+        ctx=copy.deepcopy(ctx)
+        ctx['plan']['metadata']['execution_mode']='independent_steps' if independent_steps else 'fail_fast'
     reconcile_finished_sessions(ctx['profile']['address'],config)
     checked=preflight(identifier,config,context=ctx)
     if start_on_click and checked['ready'] and not (
@@ -740,13 +748,14 @@ def preview(identifier,config,*,start_on_click=False):
            'created_at':now(),'target':checked['target'],'plan_sha256':checked['plan_sha256'],'operation_id':None,
            'scenario_name':safe_text(' '.join(title.split()), 180) if isinstance(title, str) and title.strip() else None,
            'steps':[{'index':s['index'],'name':s['name'],'state':'not_run'} for s in checked['steps']],
-           'preflight':checked,'detection':'unknown','behavior_evidence':'not_evaluated','command_status':'not_run',
+           'execution_policy_override':independent_steps,'preflight':checked,'detection':'unknown','behavior_evidence':'not_evaluated','command_status':'not_run',
            'operation_url':None,'group_restored':False,'cleanup':'not_executed'}
     from .execution_contracts import validation, expected
     value['validation'] = validation(checked)
     save(path/'execution_validation.json', value['validation'])
     save(path/'execution_expected.json', expected(value))
     save(path/'execution_preflight.json',checked)
+    save(path/'execution_plan.json',ctx['plan'])
     save(path/'execution_request.json',{'schema_version':VERSION,'scenario_job_id':identifier,'plan_sha256':checked['plan_sha256'],
         'target':checked['target'],'scope':checked['scope'],'idempotency_key':execution_id,'created_at':value['created_at']})
     write(value)
@@ -789,13 +798,13 @@ def _stop_operation(api,value):
     oid=value['operation_id']
     if not oid:return []
     op=get_execution_operation(api,value)
-    if op['state'] not in ('finished','out_of_time'):api.call('operations/'+oid,'PATCH',{'state':'paused'})
+    if not operation_terminal(api,op):api.call('operations/'+oid,'PATCH',{'state':'paused'})
     links=api.call('operations/'+oid+'/links')
     validate_links(value,links)
     for link in links:
         if not link.get('collect') and not link.get('finish') and link['status'] not in (-2,-5):
             api.call('operations/'+oid+'/links/'+link['id'],'PATCH',{'status':-2})
-    return links
+    return api.call('operations/'+oid+'/links')
 
 
 def validate_links(value,links):
@@ -850,9 +859,9 @@ def reconcile(identifier,config):
                 if any(l.get('collect') and not l.get('finish') for l in links):
                     value.update(state='recovery_required',error='Lệnh đã dispatch còn chạy; pause không hủy lệnh đó.')
                 else:
-                    if op['state'] not in ('finished','out_of_time'):api.call('operations/'+op['id'],'PATCH',{'state':'finished'})
+                    if not operation_terminal(api,op):api.call('operations/'+op['id'],'PATCH',{'state':'finished'})
                     restore_group(api,value);value.update(state='stopped',command_status='stopped')
-            elif op['state'] in ('finished','out_of_time'):
+            elif operation_terminal(api, op):
                 links=api.call('operations/'+op['id']+'/links');validate_links(value,links)
                 if any(not link.get('finish') and link.get('status') not in (-2,-5) for link in links):
                     value.update(state='recovery_required',error='Operation kết thúc nhưng còn link chưa xác nhận kết thúc; giữ khóa endpoint.')
@@ -860,7 +869,7 @@ def reconcile(identifier,config):
                 # Recovered output is not treated as verified success without collection.
                 previous_error=value.get('error')
                 restore_group(api,value);value.update(state='failed',error=previous_error or 'Operation đã kết thúc khi gián đoạn; kết quả cần đối chiếu thủ công.',command_status='unknown',
-                    reconciliation={'checked_at':now(),'operation_state':op['state'],'links_terminal':True,'previous_error':previous_error},finished_at=value.get('finished_at') or now())
+                    execution_ended_at=max((l['finish'] for l in links if l.get('finish')),default=value.get('finished_at') or now()),reconciliation={'checked_at':now(),'operation_state':op['state'],'links_terminal':True,'previous_error':previous_error},finished_at=value.get('finished_at') or now())
             else:value.update(state='recovery_required',error='Operation còn mở; không tự resume/dispatch. Có thể yêu cầu dừng rồi đối soát.')
         except Exception as error:value.update(state='recovery_required',error=redact(str(error)))
         write(value);return value
@@ -881,13 +890,22 @@ def assert_artifacts_unchanged(value):
             raise ValueError('Artifact/hash thay đổi trước dispatch: '+item['file'])
 
 
+class StepCommandError(ValueError):
+    pass
+
+
+def continue_after_step_error(value):
+    return value.get('preflight', {}).get('independent_steps', False) is True
+
+
 def collect_results(api,value,links,config):
+    independent = continue_after_step_error(value)
     validate_links(value,links)
     for row,match in zip(value['steps'],value['mapping']):
         matches=[l for l in links if l['ability']['ability_id']==match['execution_ability_id']]
         if not matches:continue
         link=matches[0]
-        if row.get('state')=='completed' and row.get('finished_at')==link.get('finish'):continue
+        if (row.get('state')=='completed' or (independent and row.get('state')=='error')) and row.get('finished_at')==link.get('finish'):continue
         row.update(process_id=link.get('pid'),link_id=link['id'],state='dispatched' if link.get('collect') else 'pending',collected_at=link.get('collect'),finished_at=link.get('finish'))
         if not link.get('finish'):continue
         result=api.call('operations/'+value['operation_id']+'/links/'+link['id']+'/result')
@@ -895,17 +913,25 @@ def collect_results(api,value,links,config):
         if len(raw)>policy(config)['max_output_bytes']*2:raise ValueError('Output quá lớn; không lưu raw response.')
         try:output=json.loads(base64.b64decode(raw,validate=True).decode('utf-8-sig'))
         except (ValueError,UnicodeDecodeError):raise ValueError('Kết quả executor thiếu/không hợp lệ.') from None
+        if independent and (not isinstance(output, dict)
+                or isinstance(output.get('exit_code'), bool)
+                or not re.fullmatch(r'-?\d+', str(output.get('exit_code', '')))
+                or not isinstance(link.get('status'), int) or link['status'] < 0):
+            raise ValueError('Kết quả bước không xác định; không tiếp tục chế độ độc lập.')
         row.update(state='completed' if link['status']==0 and str(output.get('exit_code'))=='0' else 'error',exit_code=output.get('exit_code'),
                    stdout=safe_text(output.get('stdout',''),limit=policy(config)['max_output_bytes']),stderr=safe_text(output.get('stderr',''),limit=policy(config)['max_output_bytes']))
-        if row['state']=='error':raise ValueError('Bước '+str(row['index'])+' trả lỗi; không gửi bước sau.')
+        if row['state']=='error' and not independent:raise StepCommandError('Bước '+str(row['index'])+' trả lỗi; không gửi bước sau.')
     for n,row in enumerate(value['steps']):
         if row['state']=='pending':
-            if not all(x['state']=='completed' for x in value['steps'][:n]):
+            allowed_previous = ('completed', 'error') if independent else ('completed',)
+            if not all(x['state'] in allowed_previous for x in value['steps'][:n]):
                 if any(l.get('collect') for l in links if l['id']==row['link_id']):raise ValueError('Bước chạy sai thứ tự.')
                 continue
             with LOCK:
                 if read(value['id']).get('stop_requested_at'):return
                 assert_artifacts_unchanged(value)
+                if independent:
+                    validate_links(value, api.call('operations/'+value['operation_id']+'/links'))
                 a=api.call('agents/'+value['target']['paw'])
                 if a.get('group')!=value['temporary_group'] or not a.get('trusted') or value['target']['ip'] not in a.get('host_ip_addrs',[]) or a.get('host','').lower()!=value['target']['host'].lower() or not -60<=age(a['last_seen'])<=policy(config)['agent_max_age_seconds']:
                     raise ValueError('Agent/group/heartbeat thay đổi trước dispatch.')
@@ -924,9 +950,13 @@ def run(identifier,config):
             held=True
             if read(identifier).get('stop_requested_at'):value.update(state='stopped');write(value);return
             ctx=context_for(value['scenario_job_id'],config)
+            if value.get('execution_policy_override') is not None:
+                if type(value['execution_policy_override']) is not bool:raise ValueError('Invalid execution policy')
+                ctx=copy.deepcopy(ctx)
+                ctx['plan']['metadata']['execution_mode']='independent_steps' if value['execution_policy_override'] else 'fail_fast'
             fresh=preflight(value['scenario_job_id'],config,api,ctx,exclude=identifier)
             api.deadline=None
-            if not fresh['ready'] or fresh['binding_sha256']!=value['preflight']['binding_sha256'] or age(value['created_at'])>fresh['policy']['preview_ttl_seconds']:
+            if not fresh['ready'] or fresh['binding_sha256']!=value['preflight']['binding_sha256'] or continue_after_step_error(value) != (fresh.get('independent_steps') is True) or age(value['created_at'])>fresh['policy']['preview_ttl_seconds']:
                 value.update(state='blocked',error='Preflight/hash/target đã đổi hoặc preview hết hạn; xem kiểm tra mới.',preflight=fresh);write(value);return
             if fresh.get('fixed_case')=='EP-03':
                 try:
@@ -1009,17 +1039,17 @@ def run(identifier,config):
                 if value.get('stop_requested_at'):
                     links=_stop_operation(api,value)
                     if not any(l.get('collect') and not l.get('finish') for l in links):
-                        if op['state'] not in ('finished','out_of_time'):api.call('operations/'+op['id'],'PATCH',{'state':'finished'})
+                        if not operation_terminal(api,op):api.call('operations/'+op['id'],'PATCH',{'state':'finished'})
                         value.update(state='stopped',command_status='stopped');break
                     value['state']='stop_requested'
                 else:
                     collect_results(api,value,links,config)
-                    if op['state'] in ('finished','out_of_time'):
+                    if operation_terminal(api,op):
                         if all(s['state']=='completed' for s in value['steps']):value.update(state='completed',command_status='success')
                         else:
                             for s in value['steps']:
                                 if s['state'] not in ('completed','error'):s['state']='skipped'
-                            value.update(state='failed',command_status='incomplete',error='Operation kết thúc nhưng thiếu bước thành công.')
+                            value.update(state='failed',command_status='incomplete',error='Operation kết thúc nhưng có bước lỗi hoặc thiếu bước.')
                         break
                 save(folder(identifier)/'operation-summary.json',{'schema_version':VERSION,'id':op['id'],'state':op['state'],
                     'paw':value['target']['paw'],'steps':clean(value['steps']),'checked_at':now()})
@@ -1034,9 +1064,28 @@ def run(identifier,config):
                     value['receiver_receipts']=receipts
                 except Exception:pass
                 receiver=None
+            value.update(finished_at=now(),execution_ended_at=max((s['finished_at'] for s in value['steps'] if s.get('finished_at')),default=now()))
             restore_group(api,value)
             save(folder(identifier)/'operation-summary.json',{'schema_version':VERSION,'id':op['id'],'operation_state':op['state'],'execution_state':value['state'],'command_status':value['command_status'],'steps':clean(value['steps']),'checked_at':now()})
             write(value)
+    except StepCommandError as error:
+        api.deadline=None
+        try:
+            links=_stop_operation(api,value);validate_links(value,links)
+            if any(l.get('collect') and not l.get('finish') for l in links):
+                raise ValueError('A dispatched command still has no finish evidence')
+            op=get_execution_operation(api,value);ensure_members(value,op)
+            if not operation_terminal(api,op):api.call('operations/'+op['id'],'PATCH',{'state':'finished'})
+            op=get_execution_operation(api,value)
+            if not operation_terminal(api,op):raise ValueError('Operation closure not confirmed')
+            for step in value['steps']:
+                if step['state'] not in ('completed','error'):step['state']='skipped'
+            restore_group(api,value)
+            value.update(state='failed',command_status='incomplete',error=str(error),finished_at=now(),
+                         execution_ended_at=max((l['finish'] for l in links if l.get('finish')),default=now()))
+        except Exception as close_error:
+            value.update(state='recovery_required',error=redact(str(close_error)))
+        write(value)
     except Exception as error:
         api.deadline=None
         value.update(state='recovery_required' if operation_may_exist or value.get('operation_id') else 'failed',error=redact(str(error)))

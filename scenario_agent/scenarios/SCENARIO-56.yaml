@@ -1,6 +1,6 @@
 id: SCENARIO-56
 name: Kubernetes Escape – Container Breakout
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part4.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part4.md
 format: scenario_description
 executable: false
 content: "**Kịch bản 56 – Kubernetes Escape – Container Breakout**\n\n**Giới thiệu\

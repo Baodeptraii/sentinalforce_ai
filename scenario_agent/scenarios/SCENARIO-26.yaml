@@ -1,6 +1,6 @@
 id: SCENARIO-26
 name: Pass-the-Ticket – Golden/Silver Ticket Attack
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part2.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part2.md
 format: scenario_description
 executable: false
 content: "**Kịch bản 26 – Pass-the-Ticket – Golden/Silver Ticket Attack**\n\n**Giới\

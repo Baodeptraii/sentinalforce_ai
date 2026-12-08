@@ -32,6 +32,7 @@ PARAMETERS = {
     'module_path': 'module_path', 'process_name': 'process_name', 'process.name': 'process_name',
     'process_id': 'process_id', 'process.pid': 'process_id', 'service_name': 'service_name',
     'service.name': 'service_name', 'file_path': 'path', 'executable_path': 'path', 'host.file.path': 'path',
+    'payload_binary': 'path', 'target_binary': 'path',
 }
 BASE_PREDICATES = {'os_name', 'architecture', 'hostname', 'paw', 'executors', 'privilege', 'is_elevated'}
 

@@ -1,6 +1,6 @@
 id: SCENARIO-01
 name: Spearphishing với Tệp Đính Kèm Độc Hại (Office Macro)
-source: source-dataset/NCKH/69 kịch bản/attack_scenarios_part1.md
+source: All_in_one/NCKH/69 kịch bản/attack_scenarios_part1.md
 format: scenario_description
 executable: false
 content: "### Kịch bản 01 – Spearphishing với Tệp Đính Kèm Độc Hại (Office Macro)\n\
