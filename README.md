@@ -9,6 +9,7 @@ Source package for an evidence-grounded survey console and planning-only Scenari
 - `final_template/`: shared contracts and templates.
 - `scenario_agent/scenarios/`: scenario inputs.
 - `scenario_agent/abilities_dvwa/`: bounded DVWA ability definitions.
+- [`rules/wazuh/`](rules/wazuh/README.md): proposed Wazuh behaviour rules, verification results, and lab retest guidance. Not installed or validated end-to-end on the manager.
 
 ## Screenshots
 

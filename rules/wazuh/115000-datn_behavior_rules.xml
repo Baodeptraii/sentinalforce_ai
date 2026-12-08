@@ -1,0 +1,839 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<group name="datn_behavior_review,">
+  <!-- PROPOSAL 2026-12-07. Target: Wazuh 4.12.0; additive IDs 115000+.
+Reviewed live manager inventory (5949 rules), 50 historical runs / 199 scored steps,
+and 2684 original indexed events. Existing rules and evaluation criteria are unchanged.
+This file is NOT installed. Before activating: check ID collisions again; run wazuh-logtest
+with real sanitised events; test interactions with 100700-datn_5case_rules_reviewed.xml,
+windows_artlab_rules.xml and stock rules. A single Wazuh event can yield one winning rule:
+do not assume every matching sibling emits a separate alert.
+Descriptions distinguish observed commands/attempts from confirmed effects.
+Discovery is dual-use: level 5-6 is intentional. Apply in the authorised lab first.
+No success marker, ability ID, scenario name, secret, password or cookie is a predicate.
+PowerShell script matches do not prove that every branch executed; corroborate with endpoint events.
+Do not count preparation, baseline requests or cleanup as successful attack detection.
+Required telemetry: Security 4688; Sysmon 1,3,11,13; PowerShell 4104; Apache access logs;
+optional FIM. Rules cannot create missing telemetry. 4688 currently lacks commandLine.
+HTTP probes are attempts, not proof of browser execution, SQL data access or login success.
+Repeated web requests do not establish authentication failures without application outcome logs.
+References: https://documentation.wazuh.com/current/user-manual/ruleset/rules/custom.html
+https://documentation.wazuh.com/current/user-manual/ruleset/ruleset-xml-syntax/rules.html
+ -->
+  <!-- HƯỚNG DẪN ĐỌC BỘ RULE
+Đây là bộ đề xuất để kiểm thử, chưa được cài trên Wazuh.
+Các rule gồm: Discovery, lệnh và script Windows, Persistence/Registry,
+thay đổi tệp trong phạm vi lab, truyền dữ liệu đến máy nhận lab và yêu cầu web DVWA.
+Mã kỹ thuật có trong file thể hiện phạm vi thiết kế, không chứng minh tất cả bước đã được phát hiện.
+Kiểm tra trước khi sử dụng: XML hợp lệ; 140 biểu thức biên dịch được bằng PCRE2;
+64 kiểm tra mẫu dương/âm đã đạt ở bản ban đầu. Đối chiếu 2.684 sự kiện lịch sử:
+159 sự kiện khớp ít nhất một điều kiện. Đây không phải kết quả chạy wazuh-logtest,
+không phải 159 hành vi tấn công, và không được dùng để tính điểm SOC mới.
+Cần kiểm thử bộ rule bằng engine Wazuh cùng rule hiện có, rồi chạy lại cùng bộ kịch bản
+và thử thêm hoạt động bình thường để kiểm tra báo nhầm.
+Không tự động nâng mức cảnh báo cho mọi lệnh quản trị; Discovery có thể là hoạt động hợp lệ.
+Các rule script nhận diện nội dung được ghi nhận, chưa chứng minh toàn bộ nhánh script đã chạy.
+Không bảo đảm bắt toàn bộ hành vi khi thiếu log, tham số bị mã hóa hoặc việc thực thi bị lỗi.
+ -->
+  <!-- A. Actual process image observations; cover Security 4688 without commandLine as well as Sysmon 1. -->
+  <rule id="115000" level="5">
+    <if_sid>61603</if_sid>
+    <field name="win.system.eventID" type="pcre2">^1$</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)(?:^|\\)tasklist\.exe$</field>
+    <description>DATN: Process enumeration tool started</description>
+    <mitre>
+      <id>T1057</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115001" level="5">
+    <if_sid>60103,67027</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4688$</field>
+    <field name="win.eventdata.newProcessName" type="pcre2">(?i)(?:^|\\)tasklist\.exe$</field>
+    <description>DATN: Process enumeration tool started</description>
+    <mitre>
+      <id>T1057</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115002" level="5">
+    <if_sid>61603</if_sid>
+    <field name="win.system.eventID" type="pcre2">^1$</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)(?:^|\\)systeminfo\.exe$</field>
+    <description>DATN: System information enumeration tool started</description>
+    <mitre>
+      <id>T1082</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115003" level="5">
+    <if_sid>60103,67027</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4688$</field>
+    <field name="win.eventdata.newProcessName" type="pcre2">(?i)(?:^|\\)systeminfo\.exe$</field>
+    <description>DATN: System information enumeration tool started</description>
+    <mitre>
+      <id>T1082</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115004" level="5">
+    <if_sid>61603</if_sid>
+    <field name="win.system.eventID" type="pcre2">^1$</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)(?:^|\\)hostname\.exe$</field>
+    <description>DATN: Hostname query tool started</description>
+    <mitre>
+      <id>T1082</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115005" level="5">
+    <if_sid>60103,67027</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4688$</field>
+    <field name="win.eventdata.newProcessName" type="pcre2">(?i)(?:^|\\)hostname\.exe$</field>
+    <description>DATN: Hostname query tool started</description>
+    <mitre>
+      <id>T1082</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115006" level="5">
+    <if_sid>61603</if_sid>
+    <field name="win.system.eventID" type="pcre2">^1$</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)(?:^|\\)whoami\.exe$</field>
+    <description>DATN: Current user query tool started</description>
+    <mitre>
+      <id>T1033</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115007" level="5">
+    <if_sid>60103,67027</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4688$</field>
+    <field name="win.eventdata.newProcessName" type="pcre2">(?i)(?:^|\\)whoami\.exe$</field>
+    <description>DATN: Current user query tool started</description>
+    <mitre>
+      <id>T1033</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115008" level="5">
+    <if_sid>61603</if_sid>
+    <field name="win.system.eventID" type="pcre2">^1$</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)(?:^|\\)netstat\.exe$</field>
+    <description>DATN: Network connection enumeration tool started</description>
+    <mitre>
+      <id>T1049</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115009" level="5">
+    <if_sid>60103,67027</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4688$</field>
+    <field name="win.eventdata.newProcessName" type="pcre2">(?i)(?:^|\\)netstat\.exe$</field>
+    <description>DATN: Network connection enumeration tool started</description>
+    <mitre>
+      <id>T1049</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115010" level="5">
+    <if_sid>61603</if_sid>
+    <field name="win.system.eventID" type="pcre2">^1$</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)(?:^|\\)ipconfig\.exe$</field>
+    <description>DATN: Network configuration query tool started</description>
+    <mitre>
+      <id>T1016</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115011" level="5">
+    <if_sid>60103,67027</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4688$</field>
+    <field name="win.eventdata.newProcessName" type="pcre2">(?i)(?:^|\\)ipconfig\.exe$</field>
+    <description>DATN: Network configuration query tool started</description>
+    <mitre>
+      <id>T1016</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115012" level="5">
+    <if_sid>61603</if_sid>
+    <field name="win.system.eventID" type="pcre2">^1$</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)(?:^|\\)arp\.exe$</field>
+    <description>DATN: ARP neighbour query tool started; review command arguments</description>
+    <mitre>
+      <id>T1018</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115013" level="5">
+    <if_sid>60103,67027</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4688$</field>
+    <field name="win.eventdata.newProcessName" type="pcre2">(?i)(?:^|\\)arp\.exe$</field>
+    <description>DATN: ARP neighbour query tool started; review command arguments</description>
+    <mitre>
+      <id>T1018</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <!-- B. Plain-text process arguments. Encoded PowerShell is covered through Script Block events, never by a Base64 tag. -->
+  <rule id="115014" level="6">
+    <if_sid>61603,60103,67027</if_sid>
+    <field name="win.system.eventID" type="pcre2">^(?:1|4688)$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)\bnet(?:1)?(?:\.exe)?["\s]+user\s*(?:[;&amp;|]|$)</field>
+    <description>DATN: Local user enumeration command observed</description>
+    <mitre>
+      <id>T1087.001</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115015" level="6">
+    <if_sid>61603,60103,67027</if_sid>
+    <field name="win.system.eventID" type="pcre2">^(?:1|4688)$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)\bnet(?:1)?(?:\.exe)?["\s]+(?:share\b|view\b)</field>
+    <description>DATN: Network share enumeration command observed</description>
+    <mitre>
+      <id>T1135</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115016" level="6">
+    <if_sid>61603,60103,67027</if_sid>
+    <field name="win.system.eventID" type="pcre2">^(?:1|4688)$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)\b(?:sc(?:\.exe)?["\s]+query(?:ex)?\b|net(?:\.exe)?["\s]+start\s*$)</field>
+    <description>DATN: Service enumeration command observed</description>
+    <mitre>
+      <id>T1007</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115017" level="6">
+    <if_sid>61603,60103,67027</if_sid>
+    <field name="win.system.eventID" type="pcre2">^(?:1|4688)$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)\bwmic(?:\.exe)?["\s]+product["\s]+(?:get|list)\b</field>
+    <description>DATN: Installed software enumeration through WMI observed</description>
+    <mitre>
+      <id>T1518</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115018" level="6">
+    <if_sid>61603,60103,67027</if_sid>
+    <field name="win.system.eventID" type="pcre2">^(?:1|4688)$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?is)^(?!.*\s/domain\b).*\bnet(?:1)?(?:\.exe)?["\s]+user\b[^\r\n]*\s/add\b</field>
+    <description>DATN: Local account creation command attempted</description>
+    <mitre>
+      <id>T1136.001</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115019" level="6">
+    <if_sid>61603,60103,67027</if_sid>
+    <field name="win.system.eventID" type="pcre2">^(?:1|4688)$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)\bcmd(?:\.exe)?["\s]+/(?:c|k)\s+\S</field>
+    <description>DATN: Windows command shell invoked with a command; dual-use execution</description>
+    <mitre>
+      <id>T1059.003</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <!-- C. PowerShell 4104: parent 91801 plus eventID avoids dependence on ScriptBlockId case spelling. -->
+  <rule id="115020" level="6">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)\bGet-Process\b|\b(?:Get-CimInstance|Get-WmiObject)\b[^;\r\n]*\bWin32_Process\b</field>
+    <description>DATN: Process enumeration in PowerShell</description>
+    <mitre>
+      <id>T1057</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115021" level="6">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)\bGet-Service\b|\b(?:Get-CimInstance|Get-WmiObject)\b[^;\r\n]*\bWin32_Service\b</field>
+    <description>DATN: Service enumeration in PowerShell</description>
+    <mitre>
+      <id>T1007</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115022" level="6">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)\bGet-ComputerInfo\b|\b(?:Get-CimInstance|Get-WmiObject)\b[^;\r\n]*\bWin32_(?:OperatingSystem|ComputerSystem|BIOS)\b</field>
+    <description>DATN: System information enumeration in PowerShell</description>
+    <mitre>
+      <id>T1082</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115023" level="6">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)\bGet-LocalUser\b|\b(?:Get-CimInstance|Get-WmiObject)\b[^;\r\n]*\bWin32_UserAccount\b</field>
+    <description>DATN: User account enumeration through local Windows provider; confirm account scope</description>
+    <mitre>
+      <id>T1087.001</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115024" level="6">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)\b(?:Get-NetTCPConnection|Get-NetUDPEndpoint)\b</field>
+    <description>DATN: Network connection enumeration in PowerShell</description>
+    <mitre>
+      <id>T1049</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115025" level="6">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)\b(?:Get-NetIPConfiguration|Get-NetIPAddress|Get-NetAdapter|Get-DnsClientServerAddress)\b</field>
+    <description>DATN: Network configuration enumeration in PowerShell</description>
+    <mitre>
+      <id>T1016</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115026" level="6">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)\b(?:Get-NetNeighbor|Get-ADComputer)\b</field>
+    <description>DATN: Neighbour or computer enumeration in PowerShell</description>
+    <mitre>
+      <id>T1018</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115027" level="6">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)\b(?:Get-SmbShare|Get-SmbMapping)\b|\b(?:Get-CimInstance|Get-WmiObject)\b[^;\r\n]*\bWin32_Share\b</field>
+    <description>DATN: Network share enumeration in PowerShell</description>
+    <mitre>
+      <id>T1135</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115028" level="6">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?is)\b(?:Get-ItemProperty|Get-ChildItem)\b.{0,400}\\(?:Wow6432Node\\)?Microsoft\\Windows\\CurrentVersion\\Uninstall\b|\b(?:Get-CimInstance|Get-WmiObject)\b[^;\r\n]*\bWin32_Product\b</field>
+    <description>DATN: Installed application enumeration in PowerShell</description>
+    <mitre>
+      <id>T1518</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115029" level="6">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)\b(?:Get-MpComputerStatus|Get-MpPreference)\b|\b(?:Get-CimInstance|Get-WmiObject)\b[^;\r\n]*\b(?:AntiVirusProduct|AntiSpywareProduct|FirewallProduct)\b</field>
+    <description>DATN: Security software enumeration in PowerShell</description>
+    <mitre>
+      <id>T1518.001</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115030" level="6">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)\[System\.Security\.Principal\.WindowsIdentity\]::GetCurrent\s*\(|\$env:USERNAME\b</field>
+    <description>DATN: Current user identity query in PowerShell</description>
+    <mitre>
+      <id>T1033</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115031" level="6">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)\bNew-LocalUser\b</field>
+    <description>DATN: Local account creation requested through PowerShell</description>
+    <mitre>
+      <id>T1136.001</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <!-- D. Registry persistence: actual SetValue events, plus separate script/command attempt signatures. Read/delete operations do not match the attempt rules. -->
+  <rule id="115032" level="10">
+    <if_sid>61615</if_sid>
+    <field name="win.system.eventID" type="pcre2">^13$</field>
+    <field name="win.eventdata.targetObject" type="pcre2">(?i)\\(?:CurrentVersion\\Run(?:Once)?|Policies\\Explorer\\Run)\\</field>
+    <description>DATN: Autorun value modified</description>
+    <mitre>
+      <id>T1547.001</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115033" level="9">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?is)^(?=.*(?:\b(?:Set-ItemProperty|New-ItemProperty)\b|\breg(?:\.exe)?["\s]+add\b))(?=.*(?:CurrentVersion\\Run(?:Once)?\b|Policies\\Explorer\\Run\b)).*</field>
+    <description>DATN: Autorun value modified - script attempt</description>
+    <mitre>
+      <id>T1547.001</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <rule id="115034" level="9">
+    <if_sid>61603,60103,67027</if_sid>
+    <field name="win.system.eventID" type="pcre2">^(?:1|4688)$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?is)^(?=.*\breg(?:\.exe)?["\s]+add\b)(?=.*(?:CurrentVersion\\Run(?:Once)?\b|Policies\\Explorer\\Run\b)).*</field>
+    <description>DATN: Autorun value modified - reg.exe attempt</description>
+    <mitre>
+      <id>T1547.001</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <rule id="115035" level="10">
+    <if_sid>61615</if_sid>
+    <field name="win.system.eventID" type="pcre2">^13$</field>
+    <field name="win.eventdata.targetObject" type="pcre2">(?i)\\Control\\Lsa\\Authentication Packages$</field>
+    <description>DATN: LSA Authentication Packages value modified</description>
+    <mitre>
+      <id>T1547.002</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115036" level="9">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?is)^(?=.*(?:\b(?:Set-ItemProperty|New-ItemProperty)\b|\breg(?:\.exe)?["\s]+add\b))(?=.*(?:Authentication Packages)).*</field>
+    <description>DATN: LSA Authentication Packages value modified - script attempt</description>
+    <mitre>
+      <id>T1547.002</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <rule id="115037" level="9">
+    <if_sid>61603,60103,67027</if_sid>
+    <field name="win.system.eventID" type="pcre2">^(?:1|4688)$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?is)^(?=.*\breg(?:\.exe)?["\s]+add\b)(?=.*(?:Authentication Packages)).*</field>
+    <description>DATN: LSA Authentication Packages value modified - reg.exe attempt</description>
+    <mitre>
+      <id>T1547.002</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <rule id="115038" level="10">
+    <if_sid>61615</if_sid>
+    <field name="win.system.eventID" type="pcre2">^13$</field>
+    <field name="win.eventdata.targetObject" type="pcre2">(?i)\\Winlogon\\(?:Userinit|Shell|Notify(?:\\.*)?)$</field>
+    <description>DATN: Winlogon persistence-related value modified</description>
+    <mitre>
+      <id>T1547.004</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115039" level="9">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?is)^(?=.*(?:\b(?:Set-ItemProperty|New-ItemProperty)\b|\breg(?:\.exe)?["\s]+add\b))(?=.*(?:Winlogon))(?=.*\b(?:Userinit|Shell|Notify)\b).*</field>
+    <description>DATN: Winlogon persistence-related value modified - script attempt</description>
+    <mitre>
+      <id>T1547.004</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <rule id="115040" level="9">
+    <if_sid>61603,60103,67027</if_sid>
+    <field name="win.system.eventID" type="pcre2">^(?:1|4688)$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?is)^(?=.*\breg(?:\.exe)?["\s]+add\b)(?=.*(?:Winlogon))(?=.*\b(?:Userinit|Shell|Notify)\b).*</field>
+    <description>DATN: Winlogon persistence-related value modified - reg.exe attempt</description>
+    <mitre>
+      <id>T1547.004</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <rule id="115041" level="10">
+    <if_sid>61615</if_sid>
+    <field name="win.system.eventID" type="pcre2">^13$</field>
+    <field name="win.eventdata.targetObject" type="pcre2">(?i)\\Control\\Session Manager\\AppCertDlls\\</field>
+    <description>DATN: AppCert DLL registration modified</description>
+    <mitre>
+      <id>T1546.009</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115042" level="9">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?is)^(?=.*(?:\b(?:Set-ItemProperty|New-ItemProperty)\b|\breg(?:\.exe)?["\s]+add\b))(?=.*(?:AppCertDlls)).*</field>
+    <description>DATN: AppCert DLL registration modified - script attempt</description>
+    <mitre>
+      <id>T1546.009</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <rule id="115043" level="9">
+    <if_sid>61603,60103,67027</if_sid>
+    <field name="win.system.eventID" type="pcre2">^(?:1|4688)$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?is)^(?=.*\breg(?:\.exe)?["\s]+add\b)(?=.*(?:AppCertDlls)).*</field>
+    <description>DATN: AppCert DLL registration modified - reg.exe attempt</description>
+    <mitre>
+      <id>T1546.009</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <rule id="115044" level="10">
+    <if_sid>61615</if_sid>
+    <field name="win.system.eventID" type="pcre2">^13$</field>
+    <field name="win.eventdata.targetObject" type="pcre2">(?i)\\Image File Execution Options\\[^\\]+\\(?:Debugger|GlobalFlag)$|\\SilentProcessExit\\[^\\]+\\(?:MonitorProcess|ReportingMode)$</field>
+    <description>DATN: Image execution options or silent-exit trigger modified</description>
+    <mitre>
+      <id>T1546.012</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115045" level="9">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?is)^(?=.*(?:\b(?:Set-ItemProperty|New-ItemProperty)\b|\breg(?:\.exe)?["\s]+add\b))(?=.*(?:Image File Execution Options|SilentProcessExit)).*</field>
+    <description>DATN: Image execution options or silent-exit trigger modified - script attempt</description>
+    <mitre>
+      <id>T1546.012</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <rule id="115046" level="9">
+    <if_sid>61603,60103,67027</if_sid>
+    <field name="win.system.eventID" type="pcre2">^(?:1|4688)$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?is)^(?=.*\breg(?:\.exe)?["\s]+add\b)(?=.*(?:Image File Execution Options|SilentProcessExit)).*</field>
+    <description>DATN: Image execution options or silent-exit trigger modified - reg.exe attempt</description>
+    <mitre>
+      <id>T1546.012</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <rule id="115047" level="10">
+    <if_sid>61615</if_sid>
+    <field name="win.system.eventID" type="pcre2">^13$</field>
+    <field name="win.eventdata.targetObject" type="pcre2">(?i)\\Environment\\UserInitMprLogonScript$</field>
+    <description>DATN: User logon script value modified</description>
+    <mitre>
+      <id>T1037.001</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115048" level="9">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?is)^(?=.*(?:\b(?:Set-ItemProperty|New-ItemProperty)\b|\breg(?:\.exe)?["\s]+add\b))(?=.*(?:UserInitMprLogonScript)).*</field>
+    <description>DATN: User logon script value modified - script attempt</description>
+    <mitre>
+      <id>T1037.001</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <rule id="115049" level="9">
+    <if_sid>61603,60103,67027</if_sid>
+    <field name="win.system.eventID" type="pcre2">^(?:1|4688)$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?is)^(?=.*\breg(?:\.exe)?["\s]+add\b)(?=.*(?:UserInitMprLogonScript)).*</field>
+    <description>DATN: User logon script value modified - reg.exe attempt</description>
+    <mitre>
+      <id>T1037.001</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <rule id="115050" level="10">
+    <if_sid>61615</if_sid>
+    <field name="win.system.eventID" type="pcre2">^13$</field>
+    <field name="win.eventdata.targetObject" type="pcre2">(?i)\\Active Setup\\Installed Components\\[^\\]+\\(?:StubPath|Version)$</field>
+    <description>DATN: Active Setup execution value modified</description>
+    <mitre>
+      <id>T1547.014</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115051" level="9">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?is)^(?=.*(?:\b(?:Set-ItemProperty|New-ItemProperty)\b|\breg(?:\.exe)?["\s]+add\b))(?=.*(?:Active Setup)).*</field>
+    <description>DATN: Active Setup execution value modified - script attempt</description>
+    <mitre>
+      <id>T1547.014</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <rule id="115052" level="9">
+    <if_sid>61603,60103,67027</if_sid>
+    <field name="win.system.eventID" type="pcre2">^(?:1|4688)$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?is)^(?=.*\breg(?:\.exe)?["\s]+add\b)(?=.*(?:Active Setup)).*</field>
+    <description>DATN: Active Setup execution value modified - reg.exe attempt</description>
+    <mitre>
+      <id>T1547.014</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <rule id="115053" level="10">
+    <if_sid>61615</if_sid>
+    <field name="win.system.eventID" type="pcre2">^13$</field>
+    <field name="win.eventdata.targetObject" type="pcre2">(?i)\\(?:CurrentControlSet|ControlSet\d+)\\Services\\[^\\]+\\ImagePath$</field>
+    <description>DATN: Service executable path modified</description>
+    <mitre>
+      <id>T1574.011</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115054" level="9">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?is)^(?=.*(?:\b(?:Set-ItemProperty|New-ItemProperty)\b|\breg(?:\.exe)?["\s]+add\b))(?=.*(?:\\Services\\))(?=.*\bImagePath\b).*</field>
+    <description>DATN: Service executable path modified - script attempt</description>
+    <mitre>
+      <id>T1574.011</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <rule id="115055" level="9">
+    <if_sid>61603,60103,67027</if_sid>
+    <field name="win.system.eventID" type="pcre2">^(?:1|4688)$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?is)^(?=.*\breg(?:\.exe)?["\s]+add\b)(?=.*(?:\\Services\\))(?=.*\bImagePath\b).*</field>
+    <description>DATN: Service executable path modified - reg.exe attempt</description>
+    <mitre>
+      <id>T1574.011</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <!-- E. Startup shortcut, PowerShell profile, generic registry writes and WMI execution. WMI software queries are T1518, not automatically T1047. -->
+  <rule id="115056" level="9">
+    <if_sid>61613</if_sid>
+    <field name="win.system.eventID" type="pcre2">^11$</field>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)\\Start Menu\\Programs\\Startup\\[^\\]+\.lnk$</field>
+    <description>DATN: Shortcut created in Windows Startup folder</description>
+    <mitre>
+      <id>T1547.009</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115057" level="9">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?is)^(?=.*\.CreateShortcut\s*\()(?=.*(?:\\Startup\\|SpecialFolders\s*\(["\x27]Startup|GetFolderPath\s*\(["\x27]Startup))(?=.*\.Save\s*\().*</field>
+    <description>DATN: Script creates and saves a Startup shortcut</description>
+    <mitre>
+      <id>T1547.009</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <rule id="115058" level="9">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?is)^(?=.*\b(?:Add-Content|Set-Content|Out-File)\b)(?=.*(?:\$PROFILE\b|(?:Microsoft\.PowerShell_)?profile\.ps1))(?=.*\b(?:Start-Process|Invoke-Expression|iex)\b).*</field>
+    <description>DATN: PowerShell profile write contains an execution command</description>
+    <mitre>
+      <id>T1546.013</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <rule id="115059" level="5">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?is)\b(?:Set-ItemProperty|New-ItemProperty)\b.{0,800}(?:HKLM:|HKCU:|HKEY_LOCAL_MACHINE|HKEY_CURRENT_USER)|\breg(?:\.exe)?["\s]+add\s+(?:HKLM|HKCU|HKEY_LOCAL_MACHINE|HKEY_CURRENT_USER)\\</field>
+    <description>DATN: Registry write requested by PowerShell</description>
+    <mitre>
+      <id>T1112</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <rule id="115060" level="5">
+    <if_sid>61603,60103,67027</if_sid>
+    <field name="win.system.eventID" type="pcre2">^(?:1|4688)$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)\breg(?:\.exe)?["\s]+add\s+["\x27]?(?:HKLM|HKCU|HKEY_LOCAL_MACHINE|HKEY_CURRENT_USER)\\</field>
+    <description>DATN: Registry write requested with reg.exe</description>
+    <mitre>
+      <id>T1112</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <rule id="115061" level="9">
+    <if_sid>61603,60103,67027</if_sid>
+    <field name="win.system.eventID" type="pcre2">^(?:1|4688)$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)\bwmic(?:\.exe)?\b[^\r\n]*\bprocess\s+call\s+create\b</field>
+    <description>DATN: WMI process creation requested</description>
+    <mitre>
+      <id>T1047</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <rule id="115062" level="9">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?is)^(?=.*\b(?:Invoke-WmiMethod|Invoke-CimMethod)\b)(?=.*\bWin32_Process\b)(?=.*\bCreate\b).*</field>
+    <description>DATN: WMI process creation requested through PowerShell</description>
+    <mitre>
+      <id>T1047</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <!-- F. Lab file modification and network behaviours. Fixed lab directory/receiver is a scope constraint, not a success marker. HTTP upload is not universally exfiltration; T1041 below is specific to the declared lab C2 receiver. -->
+  <rule id="115063" level="8">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?is)^(?=.*(?:SOC-Lab[\\/]+EP02[\\/]+|SOC-Lab[\\/]+EP02\b))(?=.*\b(?:Add-Content|Rename-Item)\b).*</field>
+    <description>DATN: Script requests modification of files in the lab manipulation scope</description>
+    <mitre>
+      <id>T1565.001</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <rule id="115064" level="8">
+    <if_sid>550</if_sid>
+    <field name="file" type="pcre2">(?i)[\\/]SOC-Lab[\\/]EP02[\\/]</field>
+    <description>DATN: FIM reports a modified existing file in the lab manipulation scope; review changed attributes</description>
+    <mitre>
+      <id>T1565.001</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_observed,</group>
+  </rule>
+  <rule id="115065" level="8">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?is)^(?=.*https?://192\.168\.1\.164:18765(?:[/\s"\x27]|$))(?=.*\b(?:Invoke-WebRequest|Invoke-RestMethod)\b)(?=.*\bStart-Sleep\b)(?=.*\b(?:for|foreach|while|do)\b).*</field>
+    <description>DATN: Periodic HTTP request script targets the configured lab C2 receiver</description>
+    <mitre>
+      <id>T1071.001</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <rule id="115066" level="10">
+    <if_sid>91801</if_sid>
+    <field name="win.system.eventID" type="pcre2">^4104$</field>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?is)^(?=.*https?://192\.168\.1\.164:18765(?:[/\s"\x27]|$))(?=.*\b(?:Invoke-WebRequest|Invoke-RestMethod)\b)(?=.*-Method\s+["\x27]?(?:Post|Put)\b)(?=.*(?:-InFile\b|-Body\b.*\b(?:ReadAllBytes|Get-Content)\b|\b(?:ReadAllBytes|Get-Content)\b.*-Body\b)).*</field>
+    <description>DATN: File upload script targets the configured lab C2 receiver; verify transfer receipt</description>
+    <mitre>
+      <id>T1041</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>behavior_attempt,</group>
+  </rule>
+  <rule id="115067" level="3">
+    <if_sid>61605</if_sid>
+    <field name="win.system.eventID" type="pcre2">^3$</field>
+    <field name="win.eventdata.destinationIp" type="pcre2">^192\.168\.1\.164$</field>
+    <field name="win.eventdata.destinationPort" type="pcre2">^18765$</field>
+    <field name="win.eventdata.initiated" type="pcre2">(?i)^true$</field>
+    <description>DATN: Connection to the configured lab receiver; transport evidence only</description>
+    <options>no_full_log</options>
+    <group>lab_transport_only,</group>
+  </rule>
+  <!-- G. Apache-decoded request patterns. Requires real server-side access logs decoded as web-accesslog. SQLi baseline queries do not match. XSS request payload is an attempt, never proof of browser execution. -->
+  <rule id="115068" level="10">
+    <if_sid>31100,31103,31104,31105,31106,31108</if_sid>
+    <url type="pcre2">(?i)/dvwa/vulnerabilities/sqli(?:_blind)?/\?[^\s]*(?:\bunion(?:\+|%20|%09|\s|/\*[^\s]{0,80}?\*/)+(?:all(?:\+|%20|%09|\s|/\*[^\s]{0,80}?\*/)+)?select\b|(?:%27|\x27)(?:\+|%20|%09|\s|/\*[^\s]{0,80}?\*/)*(?:or|and)(?:\+|%20|%09|\s|/\*[^\s]{0,80}?\*/)+(?:[0-9]+|%27[^%]*%27)(?:\+|%20|%09|\s|/\*[^\s]{0,80}?\*/)*(?:=|%3d|&gt;|%3e)|(?:sleep|benchmark)(?:\(|%28))</url>
+    <description>DATN: SQL injection-shaped request to DVWA; inspect server outcome</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>web_attack_attempt,</group>
+  </rule>
+  <rule id="115069" level="9">
+    <if_sid>31100,31103,31104,31105,31106,31108</if_sid>
+    <url type="pcre2">(?i)/dvwa/vulnerabilities/xss_[rs]/\?[^\s]*(?:(?:%3c|&lt;)(?:script|svg|img)\b|(?:onerror|onload)(?:=|%3d)|javascript(?:%3a|:))</url>
+    <description>DATN: JavaScript injection payload in DVWA request; browser execution is not established</description>
+    <mitre>
+      <id>T1059.007</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>web_attack_attempt,</group>
+  </rule>
+  <rule id="115070" level="3">
+    <if_sid>31100,31103,31104,31105,31106,31108</if_sid>
+    <url type="pcre2">(?i)^/dvwa/vulnerabilities/brute/(?:\?|$)</url>
+    <description>DATN: Request to DVWA authentication test module; outcome unknown</description>
+    <options>no_full_log</options>
+    <group>lab_auth_request,</group>
+  </rule>
+  <rule id="115071" level="8" frequency="5" timeframe="120">
+    <if_matched_sid>115070</if_matched_sid>
+    <same_srcip />
+    <description>DATN: Repeated requests to DVWA authentication module from one source; suspected password guessing, validate application outcomes</description>
+    <mitre>
+      <id>T1110.001</id>
+    </mitre>
+    <options>no_full_log</options>
+    <group>web_auth_burst_candidate,</group>
+  </rule>
+  <!-- Limitations / retest contract:
+No rule asserts a baseline SQL request, payload preparation, cleanup or an HTTP 200 is an attack success.
+No rule labels arbitrary network connections as C2/exfiltration.
+No active-content execution proof is fabricated for XSS. Application/browser evidence remains necessary.
+WMI software enumeration is mapped to T1518; do not force T1047 solely to match an old plan label.
+Single HTTP heartbeat events cannot establish periodicity; multiple records or loop evidence are needed.
+Brute-force burst is a candidate, not confirmed failed authentication. Rate thresholds require local tuning.
+Sysmon registry/file events and FIM may need collection changes BEFORE these rules can fire.
+Retest the SAME cases with frozen grading criteria and a labelled benign sample. Keep failed/unknown
+execution results unchanged. Do not suppress existing generic rules just to improve the quality score.
+Validate both baseline and candidate with the manager engine before claiming any new detection rate.
+ -->
+</group>

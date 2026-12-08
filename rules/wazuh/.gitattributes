@@ -1,0 +1,2 @@
+# Preserve the verified XML bytes so its SHA-256 remains identical on Windows and Linux.
+*.xml -text
