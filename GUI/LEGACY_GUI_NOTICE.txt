@@ -1,6 +1,0 @@
-THƯ MỤC ỨNG DỤNG CHÍNH: /home/bao/DATN/GUI
-LỆNH KHỞI ĐỘNG: /home/bao/DATN/GUI/start.sh
-URL mặc định: http://127.0.0.1:8765
-/home/bao/GUI được giữ làm bản nguồn lưu tạm, không khởi động song song.
-Cổng 8765 không chứng minh process nào đang chạy; kiểm tra đường dẫn ở Cấu hình kết nối.
-Ghi chú này đã được chuẩn bị để đặt cạnh bản lưu tạm. Sandbox hiện không cho ghi /home/bao/GUI nên chưa đặt bản sao ghi chú tại đó.

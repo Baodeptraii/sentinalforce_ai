@@ -10,7 +10,7 @@ root = Path(sys.argv[1] if len(sys.argv) > 1 else '/home/soc/build_scenario_agen
 if not (root / 'data/catalog.sqlite').is_file() or not (root / '.venv/bin/python').exists():
     raise SystemExit('Expected the installed Scenario Agent and its .venv at the destination.')
 destination = root / 'evaluation'
-names = ['run_verification.py', 'README.md', 'install_evaluation.py', 'install_and_run_live.sh']
+names = ['run_verification.py', 'install_evaluation.py', 'install_and_run_live.sh']
 for name in names:
     src = source / name
     dst = destination / name

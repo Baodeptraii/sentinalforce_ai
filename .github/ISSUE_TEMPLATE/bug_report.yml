@@ -1,0 +1,39 @@
+name: Bug report
+description: Something is not working as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit or version
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Console (GUI)
+        - Survey Agent
+        - Scenario Agent
+        - Telemetry / Wazuh
+        - Assessment dashboard
+        - Wazuh rules
+        - Other
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Remove API keys, hostnames and credentials before pasting.
+      render: shell

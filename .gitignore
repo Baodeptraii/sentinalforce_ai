@@ -64,3 +64,9 @@ scenario_packages/
 *api_key*.txt
 config.json.*
 llm_budget.json
+
+# Documents are not versioned here
+*.docx
+*.doc
+*.pdf
+*.xlsx

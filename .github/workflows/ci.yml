@@ -1,0 +1,34 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Byte-compile Python
+        run: python -m compileall -q GUI scenario_agent final_template
+      - name: Validate JSON and XML
+        run: |
+          python - <<'PY'
+          import json, subprocess, xml.dom.minidom
+          for path in subprocess.check_output(['git', 'ls-files', '*.json'], text=True).split():
+              json.load(open(path, encoding='utf-8'))
+          xml.dom.minidom.parse('rules/wazuh/115000-datn_behavior_rules.xml')
+          PY
+      - name: Frontend core test
+        run: node GUI/tests/flow-core.test.cjs
+      - name: Block committed secrets
+        run: |
+          if git ls-files | grep -E '(^|/)(config\.json|\.env)$'; then exit 1; fi
+          if git grep -nE 'BEGIN (RSA |OPENSSH |EC )?PRIVATE KEY|AIza[0-9A-Za-z_-]{35}|ghp_[0-9A-Za-z]{36}'; then exit 1; fi

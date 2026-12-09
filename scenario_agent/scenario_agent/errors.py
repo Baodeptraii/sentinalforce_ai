@@ -36,7 +36,7 @@ def error_message(error):
             break
         cause = nested
     if isinstance(cause, ModuleNotFoundError) and cause.name:
-        return f'Missing dependency: {cause.name}. Install project dependencies; see README.md.'
+        return f'Missing dependency: {cause.name}. Install project dependencies;.'
     if isinstance(cause, FileNotFoundError):
         return 'Required local input/index is missing. Run doctor and prepare-corpus/build-index.'
     return redact_error(f'{type(cause).__name__}: {cause}')
