@@ -20,9 +20,11 @@ Survey a target → plan a grounded attack scenario → execute it safely → co
 
 ## Why this exists
 
-A SOC that raises many alerts is not necessarily a SOC that *detects attacks*. In our lab data, 95% of executed steps produced some alert, yet only a small fraction produced alerts that matched the specific technique under test. SentinelForce AI automates the purple-team loop that exposes this gap and turns it into a reproducible, evidence-backed score.
+A SOC that raises many alerts is not necessarily a SOC that *detects attacks*. In our lab data, 95% of executed steps produced some alert, yet only 4% matched the specific technique under test. SentinelForce AI automates the purple-team loop that exposes this gap and turns it into a reproducible, evidence-backed score.
 
-![SOC assessment dashboard](docs/images/soc-dashboard.png)
+![Overall SOC assessment: 45/100, with visibility 95% but behaviour-level detection 15%](docs/images/soc-overview.png)
+
+![Detection by ATT&CK tactic and by evidence level](docs/images/soc-coverage.png)
 
 ## How it works
 
