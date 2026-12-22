@@ -1,6 +1,6 @@
 /* One navigation shell and readable system typography for every workspace. */
-:root{--ui-bg:#f5f7fb;--ui-surface:#fff;--ui-ink:#202d43;--ui-muted:#65748b;--ui-line:#e0e6ef;--ui-accent:#6948cb;--ui-tint:#f0ebfc;color-scheme:light;font-family:'Segoe UI',Arial,sans-serif}
-:root[data-theme=dark]{--ui-bg:#111925;--ui-surface:#1a2536;--ui-ink:#e8eef7;--ui-muted:#acbbd0;--ui-line:#344257;--ui-accent:#bba6ff;--ui-tint:#30294c;color-scheme:dark}
+:root{--ui-bg:#f5f7fb;--ui-surface:#fff;--ui-ink:#202d43;--ui-muted:#65748b;--ui-line:#e0e6ef;--ui-accent:#306b9c;--ui-tint:#f0f3f7;color-scheme:light;font-family:'Segoe UI',Arial,sans-serif}
+:root[data-theme=dark]{--ui-bg:#111925;--ui-surface:#1a2536;--ui-ink:#e8eef7;--ui-muted:#acbbd0;--ui-line:#344257;--ui-accent:#b2d6f3;--ui-tint:#313a44;color-scheme:dark}
 html body,html body.flow-mode{font-family:'Segoe UI',Arial,sans-serif;color:var(--ui-ink);background:var(--ui-bg);font-size:14px;line-height:1.65;margin:0}
 html body button,html body input,html body select,html body textarea{font-family:inherit}
 html body .symbols{position:absolute;width:0;height:0;overflow:hidden}
@@ -37,7 +37,7 @@ html body.flow-mode .sidebar .workspace-mode{background:var(--ui-tint);border-co
 html body section[aria-label="Trạng thái Scenario Agent"]{margin-bottom:20px}
 html body section[aria-label="Trạng thái Scenario Agent"]:has(#scenario-actions[hidden]) :is(#scenario-diagnostics,.scenario-artifacts){display:none}
 html body .sidebar p.nav-label{line-height:1.65;padding:0;margin:24px 10px 12px}
-html body .flow-button.primary{background:#6948cb;color:#fff;border-color:#6948cb}
+html body .flow-button.primary{background:#306b9c;color:#fff;border-color:#306b9c}
 html body .flow-window,html body .flow-control-bar,html body .flow-inspector,html body .flow-settings,html body .flow-events,html body .flow-events-heading,html body .flow-window-header,html body .flow-map-footer,html body .flow-run-summary{background:var(--ui-surface);color:var(--ui-ink);border-color:var(--ui-line)}
 html body .flow-window-header :is(h2,span),html body .flow-run-summary b,html body .flow-events-heading h2,html body .flow-data-heading,html body #flow-inspector-heading{color:var(--ui-ink)}
 html body .flow-map-viewport{background:var(--ui-bg)}html body .flow-node-face{fill:var(--ui-surface);stroke:var(--ui-line)}
@@ -52,7 +52,7 @@ html body.report-page .card:first-child,html body.report-page .verdict{backgroun
 html body.report-page :is(h1,h2,h3,.card strong,.verdict strong){color:var(--ui-ink);font-family:inherit}
 html body.report-page :is(.muted,small,.chart-subtitle,.chart-note,.health summary,.verdict p,.recommendation p,dt){color:var(--ui-muted)}
 html body.report-page :is(button,.button,select,input){font-family:inherit;background:var(--ui-surface);color:var(--ui-ink);border-color:var(--ui-line);font-size:13px}
-html body.report-page #refresh{background:#6948cb;color:white}html body.report-page th{background:var(--ui-bg);color:var(--ui-muted)}html body.report-page td{border-color:var(--ui-line)}html body.report-page tbody tr:hover{background:var(--ui-tint)}
+html body.report-page #refresh{background:#306b9c;color:white}html body.report-page th{background:var(--ui-bg);color:var(--ui-muted)}html body.report-page td{border-color:var(--ui-line)}html body.report-page tbody tr:hover{background:var(--ui-tint)}
 html body.report-page .badge{background:var(--ui-tint);color:var(--ui-accent);border-color:var(--ui-line)}
 html body.report-page header{border-color:var(--ui-line)}html body.report-page a{color:var(--ui-accent)}
 html body :is(a,button,summary):focus-visible{outline:3px solid var(--ui-accent);outline-offset:3px}

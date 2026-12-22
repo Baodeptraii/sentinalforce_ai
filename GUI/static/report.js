@@ -64,7 +64,7 @@ function dashboard(r){
  const total=n.candidate_alert_documents,linked=n.correlated_alert_documents;
  if(Number.isFinite(total)&&Number.isFinite(linked)&&total>=linked&&total>0){
   const wrap=make('div',undefined,'distribution'),ring=make('div',undefined,'donut'),center=make('div',undefined,'donut-center');
-  ring.style.background=`conic-gradient(#9674da ${linked/total*360}deg,#e6e9ef 0deg)`;
+  ring.style.background=`conic-gradient(#82abcc ${linked/total*360}deg,#e6e9ef 0deg)`;
   ring.setAttribute('role','img');ring.setAttribute('aria-label',`${linked} trên ${total} alert đã tương quan`);
   center.append(make('strong',number(total)),make('small','CẢNH BÁO'));ring.append(center);
   const legend=make('div',undefined,'legend');

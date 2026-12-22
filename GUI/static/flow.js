@@ -2,7 +2,7 @@
   'use strict';
   const el = id => document.getElementById(id);
   const { nodes, edges, Simulation } = window.FlowCore;
-  const colors = { input: '#e4ad4d', tool: '#22c8b1', agent: '#a37af5', data: '#719aff' };
+  const colors = { input: '#e4ad4d', tool: '#22c8b1', agent: '#8bbce4', data: '#719aff' };
   const statuses = { idle: 'Chưa chạy', active: 'Đang xử lý', done: 'Hoàn tất mô phỏng', waiting: 'Chờ duyệt', warning: 'Thiếu bằng chứng', error: 'Lỗi giả lập' };
   const kinds = { input: 'INPUT', tool: 'TOOL', agent: 'AGENT', data: 'DATA' };
   const svg = el('flow-map');

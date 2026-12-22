@@ -5,8 +5,8 @@ html body :is(.library-detail-panel,.detail-description,.detail-metadata dd,.sce
 html body :is(.library-list-caption,.library-pagination,.form-hint,.form-footer,.detail-top){background:var(--ui-surface);color:var(--ui-muted)}
 html body tbody tr:hover{background:var(--ui-tint);color:var(--ui-ink)}
 html body .button:hover:not(:disabled){background:var(--ui-tint);color:var(--ui-ink);border-color:var(--ui-accent)}
-html body .button.primary,html body .detail-actions .button.primary,html body .result-actions .button.primary{background:#6948cb;color:#fff;border-color:#6948cb}
-html body .button.primary:hover:not(:disabled){background:#5634b5;color:#fff}
+html body .button.primary,html body .detail-actions .button.primary,html body .result-actions .button.primary{background:#306b9c;color:#fff;border-color:#306b9c}
+html body .button.primary:hover:not(:disabled){background:#295b84;color:#fff}
 html body :is(button,a,select,input,summary):focus-visible{outline:3px solid var(--ui-accent);outline-offset:3px}
 html body :is(.button,button,select){min-height:40px}
 html body .detail-actions{display:flex;flex-wrap:wrap;gap:10px}
@@ -72,34 +72,34 @@ details.insight-panel>summary { font-weight:600; cursor:pointer; }
 
 /* §6.2 Progress, stage events, retry countdowns, and accessible toast region */
 .toast-region { position:fixed; right:20px; bottom:20px; z-index:90; display:grid; gap:10px; max-width:min(380px, calc(100vw - 24px)); pointer-events:none; }
-.toast-item { pointer-events:auto; background:var(--ui-surface,#fff); color:var(--ui-ink,#18263b); border:1px solid var(--ui-line,#dce3ee); border-left:4px solid var(--ui-accent,#6948cb); border-radius:10px; padding:12px 14px; box-shadow:0 8px 24px rgba(16,24,40,.14); display:flex; align-items:flex-start; justify-content:space-between; gap:10px; font-size:13px; line-height:1.5; }
+.toast-item { pointer-events:auto; background:var(--ui-surface,#fff); color:var(--ui-ink,#18263b); border:1px solid var(--ui-line,#dce3ee); border-left:4px solid var(--ui-accent,#306b9c); border-radius:10px; padding:12px 14px; box-shadow:0 8px 24px rgba(16,24,40,.14); display:flex; align-items:flex-start; justify-content:space-between; gap:10px; font-size:13px; line-height:1.5; }
 .toast-item[data-kind=good] { border-left-color:#176641; }
 .toast-item[data-kind=warn] { border-left-color:#b88222; }
 .toast-item[data-kind=bad] { border-left-color:#b84b49; }
 .toast-close { border:0; background:transparent; color:var(--ui-muted,#52627a); font-size:16px; line-height:1; min-height:28px; min-width:28px; padding:2px 6px; border-radius:6px; cursor:pointer; }
-.toast-close:hover { background:var(--ui-tint,#f0ebfc); color:var(--ui-ink,#18263b); }
+.toast-close:hover { background:var(--ui-tint,#f0f3f7); color:var(--ui-ink,#18263b); }
 .scenario-card .progress-line, .execution-panel .execution-progress-line { padding:0; margin:12px 0; }
-.activity-indicator.determinate { background:var(--ui-accent,#6948cb)!important; transition:width .35s ease!important; }
+.activity-indicator.determinate { background:var(--ui-accent,#306b9c)!important; transition:width .35s ease!important; }
 #scenario-feedback { white-space:pre-wrap; }
-#scenario-retry-countdown:not([hidden]) { padding:10px 12px; border-radius:8px; background:var(--ui-tint,#f0ebfc); color:var(--ui-ink,#18263b); border:1px solid var(--ui-line,#dce3ee); font-size:13px; }
+#scenario-retry-countdown:not([hidden]) { padding:10px 12px; border-radius:8px; background:var(--ui-tint,#f0f3f7); color:var(--ui-ink,#18263b); border:1px solid var(--ui-line,#dce3ee); font-size:13px; }
 @media(max-width:600px) { .toast-region { right:12px; left:12px; bottom:12px; max-width:none; } }
 @media(prefers-reduced-motion:reduce) { .activity-indicator.determinate { transition:none!important; } }
 
 /* §6.1 Interactive 2D Survey Agent & Scenario Agent flow diagrams */
 .agent-mode-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:14px 0; }
 .agent-mode-tabs { display:flex; gap:8px; flex-wrap:wrap; }
-.agent-mode-tabs .button[aria-pressed=true] { background:var(--ui-accent,#6948cb); color:#fff; border-color:var(--ui-accent,#6948cb); }
+.agent-mode-tabs .button[aria-pressed=true] { background:var(--ui-accent,#306b9c); color:#fff; border-color:var(--ui-accent,#306b9c); }
 .agent-mode-badge { font-size:12px; padding:5px 10px; border-radius:999px; border:1px solid var(--ui-line); background:var(--ui-tint); color:var(--ui-ink); }
 .agent-status-line { margin:0; font-size:13px; color:var(--ui-muted); flex:1; min-width:200px; }
 .agent-diagrams-wrap { display:grid; gap:18px; margin:14px 0; }
 .agent-diagram-card { border:1px solid var(--ui-line); border-radius:12px; padding:16px; background:var(--ui-bg); min-width:0; }
-.agent-node { position:relative; z-index:1; display:flex; flex-direction:column; gap:5px; text-align:left; padding:11px 12px; border:1px solid var(--ui-line); border-top:4px solid var(--ui-accent,#6948cb); border-radius:10px; background:var(--ui-surface); color:var(--ui-ink); cursor:pointer; min-width:0; overflow-wrap:anywhere; transition:border-color .2s, box-shadow .2s, background-color .2s; }
-.agent-node:hover { border-color:var(--ui-accent,#6948cb); background:var(--ui-tint); }
-.agent-node[aria-pressed=true] { outline:2px solid var(--ui-accent,#6948cb); outline-offset:2px; box-shadow:0 4px 14px rgba(105,72,203,.18); }
+.agent-node { position:relative; z-index:1; display:flex; flex-direction:column; gap:5px; text-align:left; padding:11px 12px; border:1px solid var(--ui-line); border-top:4px solid var(--ui-accent,#306b9c); border-radius:10px; background:var(--ui-surface); color:var(--ui-ink); cursor:pointer; min-width:0; overflow-wrap:anywhere; transition:border-color .2s, box-shadow .2s, background-color .2s; }
+.agent-node:hover { border-color:var(--ui-accent,#306b9c); background:var(--ui-tint); }
+.agent-node[aria-pressed=true] { outline:2px solid var(--ui-accent,#306b9c); outline-offset:2px; box-shadow:0 4px 14px rgba(48,107,156,.18); }
 .agent-node-top { display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; }
 .agent-node-kind { font:10px/1.2 Consolas,monospace; color:var(--ui-muted); letter-spacing:.4px; }
 .agent-node-state { font-size:11px; font-weight:600; padding:2px 7px; border-radius:999px; border:1px solid var(--ui-line); background:var(--ui-bg); color:var(--ui-muted); }
-.agent-node[data-state=active] .agent-node-state, .agent-node-state[data-state=active] { background:var(--ui-accent,#6948cb); color:#fff; border-color:transparent; }
+.agent-node[data-state=active] .agent-node-state, .agent-node-state[data-state=active] { background:var(--ui-accent,#306b9c); color:#fff; border-color:transparent; }
 .agent-node[data-state=done] .agent-node-state, .agent-node-state[data-state=done] { color:#176641; border-color:#176641; }
 .agent-node[data-state=waiting] .agent-node-state, .agent-node[data-state=warning] .agent-node-state,
 .agent-node-state[data-state=waiting], .agent-node-state[data-state=warning] { color:#9c6500; border-color:#b88222; }
@@ -119,7 +119,7 @@ details.insight-panel>summary { font-weight:600; cursor:pointer; }
 .agent-inspector-dl dt { color:var(--ui-muted); font-weight:600; }
 .agent-inspector-dl dd { margin:0; color:var(--ui-ink); overflow-wrap:anywhere; font-family:Consolas,monospace; font-size:12px; }
 .agent-inspector-details { border-top:1px solid var(--ui-line); padding-top:10px; }
-.agent-inspector-details summary { cursor:pointer; font-weight:600; font-size:13px; color:var(--ui-accent,#6948cb); }
+.agent-inspector-details summary { cursor:pointer; font-weight:600; font-size:13px; color:var(--ui-accent,#306b9c); }
 .agent-event-list { margin:10px 0 0; padding-left:18px; font:12px/1.6 Consolas,monospace; color:var(--ui-ink); max-height:200px; overflow:auto; }
 @media(max-width:719px) {
   .agent-inspector-dl { grid-template-columns:1fr; gap:4px; }
@@ -164,7 +164,7 @@ html body .agent-node.flow-live-card {
   border-top-color:var(--node-accent); background:var(--ui-bg);
 }
 html body .agent-route .agent-node.flow-live-card { height:auto; }
-html body .agent-node[data-kind=agent].flow-live-card { --node-accent:#8866da; }
+html body .agent-node[data-kind=agent].flow-live-card { --node-accent:#76a4ca; }
 html body .agent-node[data-kind=artifact].flow-live-card { --node-accent:#268060; }
 html body .agent-node[data-kind=loop].flow-live-card { --node-accent:#ad761c; }
 html body .agent-node:is([data-kind=gate],[data-kind=gate-sep]).flow-live-card { --node-accent:#bd5555; }
